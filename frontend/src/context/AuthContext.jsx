@@ -71,6 +71,14 @@ export const AuthProvider = ({ children }) => {
     navigate('/setup');
   }, [navigate]);
 
+  const loginDemo = useCallback(async () => {
+    const { data } = await api.post('/auth/demo');
+    const { user } = data.data;
+    localStorage.setItem('user', JSON.stringify(user));
+    dispatch({ type: 'LOGIN_SUCCESS', payload: { user } });
+    navigate('/setup');
+  }, [navigate]);
+
   const logout = useCallback(async () => {
     await api.post('/auth/logout').catch(() => undefined);
     localStorage.removeItem('user');
@@ -79,7 +87,7 @@ export const AuthProvider = ({ children }) => {
   }, [navigate]);
 
   return (
-    <AuthContext.Provider value={{ ...state, login, register, logout }}>
+    <AuthContext.Provider value={{ ...state, login, loginDemo, register, logout }}>
       {children}
     </AuthContext.Provider>
   );

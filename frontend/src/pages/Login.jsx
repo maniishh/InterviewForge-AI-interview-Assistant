@@ -1,7 +1,7 @@
 // src/pages/Login.jsx
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Eye, EyeOff, ArrowRight, Brain, Code2, Trophy, Zap } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight, Brain, Code2, Trophy, Zap, UserCheck } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
@@ -13,12 +13,13 @@ const FEATURES = [
 ];
 
 const Login = () => {
-  const { login } = useAuth();
+  const { login, loginDemo } = useAuth();
 
   const [form,        setForm]        = useState({ email: '', password: '' });
   const [errors,      setErrors]      = useState({});
   const [showPass,    setShowPass]    = useState(false);
   const [isLoading,   setIsLoading]   = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
   const [serverError, setServerError] = useState('');
 
   const validate = () => {
@@ -48,6 +49,18 @@ const Login = () => {
   const handleChange = (field) => (e) => {
     setForm(p => ({ ...p, [field]: e.target.value }));
     if (errors[field]) setErrors(p => ({ ...p, [field]: '' }));
+  };
+
+  const handleDemoLogin = async () => {
+    setServerError('');
+    setDemoLoading(true);
+    try {
+      await loginDemo();
+    } catch (err) {
+      setServerError(err.message);
+    } finally {
+      setDemoLoading(false);
+    }
   };
 
   return (
@@ -232,12 +245,12 @@ const Login = () => {
 
             <button
               type="submit"
-              disabled={isLoading}
+              disabled={isLoading || demoLoading}
               style={{
                 width: '100%', padding: '12px 20px', borderRadius: '10px',
                 background: isLoading ? 'rgba(108,99,255,0.5)' : '#6C63FF',
                 color: 'white', fontWeight: '600', fontSize: '14px',
-                border: 'none', cursor: isLoading ? 'not-allowed' : 'pointer',
+                border: 'none', cursor: (isLoading || demoLoading) ? 'not-allowed' : 'pointer',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
                 boxShadow: '0 0 24px rgba(108,99,255,0.25)',
                 transition: 'all 0.2s', marginTop: '4px',
@@ -267,6 +280,58 @@ const Login = () => {
             OR
             <div style={{ flex: 1, height: '1px', background: '#1E1E2E' }} />
           </div>
+
+          {/* One-click Demo / Viewer User */}
+          <button
+            type="button"
+            onClick={handleDemoLogin}
+            disabled={isLoading || demoLoading}
+            style={{
+              width: '100%', padding: '14px 16px', borderRadius: '12px',
+              background: '#161622', border: '1px solid rgba(0,217,163,0.28)',
+              display: 'flex', alignItems: 'center', gap: '12px',
+              cursor: (isLoading || demoLoading) ? 'not-allowed' : 'pointer',
+              textAlign: 'left', transition: 'all 0.2s', marginBottom: '22px',
+              opacity: demoLoading ? 0.75 : 1,
+            }}
+          >
+            <div style={{
+              width: '38px', height: '38px', borderRadius: '10px', flexShrink: 0,
+              background: 'rgba(0,217,163,0.12)', border: '1px solid rgba(0,217,163,0.3)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              color: '#00D9A3', fontWeight: '700', fontSize: '13px',
+            }}>
+              <UserCheck size={18} />
+            </div>
+
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '14px', fontWeight: '600', color: '#F0EFF8' }}>
+                  {demoLoading ? 'Signing into Demo User...' : 'Continue as Demo User'}
+                </span>
+                <span style={{
+                  fontSize: '10px', fontWeight: '600', padding: '2px 7px', borderRadius: '999px',
+                  background: 'rgba(0,217,163,0.12)', color: '#00D9A3',
+                  border: '1px solid rgba(0,217,163,0.25)',
+                }}>
+                  Viewer Mode
+                </span>
+              </div>
+              <p style={{ fontSize: '12px', color: '#6B6A7D', marginTop: '2px' }}>
+                Instant 1-click access — no account needed
+              </p>
+            </div>
+
+            {demoLoading ? (
+              <div style={{
+                width: '16px', height: '16px', borderRadius: '50%', flexShrink: 0,
+                border: '2px solid rgba(0,217,163,0.3)', borderTopColor: '#00D9A3',
+                animation: 'spin 0.8s linear infinite',
+              }} />
+            ) : (
+              <ArrowRight size={16} color="#00D9A3" style={{ flexShrink: 0 }} />
+            )}
+          </button>
 
           <p style={{ textAlign: 'center', fontSize: '14px', color: '#6B6A7D' }}>
             Don't have an account?{' '}

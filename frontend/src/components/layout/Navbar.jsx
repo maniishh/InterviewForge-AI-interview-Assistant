@@ -68,6 +68,11 @@ const Navbar = () => {
               <span className="text-sm text-text-primary font-medium">
                 {user?.name}
               </span>
+              {user?.email === 'demo@interviewforge.ai' && (
+                <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-success/10 text-success border border-success/25">
+                  Demo
+                </span>
+              )}
             </div>
 
             <button
