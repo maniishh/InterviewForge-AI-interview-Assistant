@@ -1,7 +1,7 @@
 // src/pages/Register.jsx
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Eye, EyeOff, ArrowRight, Check, X } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight, Check, X, UserCheck } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
@@ -23,7 +23,7 @@ const getStrength = (pass) => {
 };
 
 const Register = () => {
-  const { register } = useAuth();
+  const { register, loginDemo } = useAuth();
 
   const [form, setForm] = useState({
     name: '', email: '', password: '', confirmPassword: '',
@@ -32,6 +32,7 @@ const Register = () => {
   const [showPass,    setShowPass]    = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [isLoading,   setIsLoading]   = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
   const [serverError, setServerError] = useState('');
 
   const strength = getStrength(form.password);
@@ -64,6 +65,18 @@ const Register = () => {
   const handleChange = (field) => (e) => {
     setForm(p => ({ ...p, [field]: e.target.value }));
     if (errors[field]) setErrors(p => ({ ...p, [field]: '' }));
+  };
+
+  const handleDemoLogin = async () => {
+    setServerError('');
+    setDemoLoading(true);
+    try {
+      await loginDemo();
+    } catch (err) {
+      setServerError(err.message);
+    } finally {
+      setDemoLoading(false);
+    }
   };
 
   return (
@@ -221,12 +234,42 @@ const Register = () => {
               type="submit"
               className="w-full mt-2"
               isLoading={isLoading}
+              disabled={demoLoading}
               loadingText="Creating account..."
               rightIcon={<ArrowRight size={16} />}
             >
               Create account
             </Button>
           </form>
+
+          <div className="flex items-center gap-3 my-5 text-xs text-text-muted">
+            <div className="flex-1 h-px bg-border" />
+            OR
+            <div className="flex-1 h-px bg-border" />
+          </div>
+
+          <button
+            type="button"
+            onClick={handleDemoLogin}
+            disabled={isLoading || demoLoading}
+            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-elevated
+                       border border-success/30 hover:border-success/50 text-left
+                       transition-all duration-200 disabled:opacity-60"
+          >
+            <div className="w-9 h-9 rounded-lg bg-success/10 border border-success/30
+                            flex items-center justify-center text-success flex-shrink-0">
+              <UserCheck size={17} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-text-primary">
+                {demoLoading ? 'Signing into Demo User...' : 'Try Demo User (1-Click)'}
+              </p>
+              <p className="text-xs text-text-muted">
+                Explore immediately without creating an account
+              </p>
+            </div>
+            <ArrowRight size={15} className="text-success flex-shrink-0" />
+          </button>
 
           <p className="text-center text-sm text-text-muted mt-6">
             Already have an account?{' '}

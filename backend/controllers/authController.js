@@ -5,6 +5,7 @@ const generateToken = require('../utils/generateToken');
 const asyncHandler = require('../utils/asyncHandler');
 const AppError = require('../utils/AppError');
 const { setAuthCookie, clearAuthCookie } = require('../utils/authCookie');
+const { DEMO_EMAIL, ensureDemoUser } = require('../services/demoUserService');
 
 const sendTokenResponse = (user, statusCode, res) => {
   const token = generateToken(user._id);
@@ -62,6 +63,11 @@ exports.login = asyncHandler(async (req, res, next) => {
   sendTokenResponse(user, 200, res);
 });
 
+exports.demoLogin = asyncHandler(async (req, res) => {
+  const user = await ensureDemoUser();
+  sendTokenResponse(user, 200, res);
+});
+
 exports.getMe = asyncHandler(async (req, res, next) => {
   res.status(200).json({
     success: true,
@@ -70,6 +76,10 @@ exports.getMe = asyncHandler(async (req, res, next) => {
 });
 
 exports.updatePassword = asyncHandler(async (req, res, next) => {
+  if (req.user.email === DEMO_EMAIL) {
+    throw AppError.forbidden('Demo account password cannot be changed');
+  }
+
   const { currentPassword, newPassword } = req.body;
 
   const user = await User.findById(req.user._id).select('+passwordHash');

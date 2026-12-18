@@ -24,6 +24,12 @@ router.post(
   authController.login
 );
 
+router.post(
+  '/demo',
+  authLimiter,
+  authController.demoLogin
+);
+
 router.post('/logout', authController.logout);
 
 router.get(
