@@ -16,13 +16,8 @@ const VoiceWaveform = ({ audioLevel = 0, isListening = false, size = 'md' }) => 
 
   return (
     <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: '3px',
-        height: `${containerH}px`,
-      }}
+      className="flex items-center justify-center gap-[3px]"
+      style={{ height: `${containerH}px` }}
     >
       {Array.from({ length: BAR_COUNT }, (_, i) => {
         const phase = PHASE_OFFSETS[i];
@@ -37,24 +32,12 @@ const VoiceWaveform = ({ audioLevel = 0, isListening = false, size = 'md' }) => 
               height: `${barHeight}px`,
               borderRadius: '2px',
               transition: 'height 0.08s ease-out',
-              background: isListening
-                ? `rgba(108, 99, 255, ${0.4 + phase * 0.6})`
-                : '#1E1E2E',
-              animation: !isListening
-                ? `breathe ${1.5 + i * 0.1}s ease-in-out infinite alternate`
-                : 'none',
-              animationDelay: `${i * 0.05}s`,
+              background: isListening ? 'var(--accent)' : 'var(--border-strong)',
+              opacity: isListening ? 0.45 + phase * 0.55 : 0.7,
             }}
           />
         );
       })}
-
-      <style>{`
-        @keyframes breathe {
-          from { height: ${min}px; }
-          to { height: ${min + 6}px; }
-        }
-      `}</style>
     </div>
   );
 };

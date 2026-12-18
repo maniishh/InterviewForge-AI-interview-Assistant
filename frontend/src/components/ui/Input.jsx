@@ -1,4 +1,5 @@
 import { forwardRef } from 'react';
+import { AlertCircle } from 'lucide-react';
 
 const Input = forwardRef(({
   label,
@@ -13,14 +14,14 @@ const Input = forwardRef(({
   return (
     <div className="flex flex-col gap-1.5 w-full">
       {label && (
-        <label className="text-sm font-medium text-text-primary">
+        <label className="text-xs font-semibold text-text-primary tracking-wide">
           {label}
         </label>
       )}
 
       <div className="relative">
         {leftIcon && (
-          <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted">
+          <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-subtle pointer-events-none">
             {leftIcon}
           </div>
         )}
@@ -32,22 +33,23 @@ const Input = forwardRef(({
             input-base
             ${leftIcon ? 'pl-10' : ''}
             ${rightIcon ? 'pr-10' : ''}
-            ${error ? 'border-danger focus:border-danger' : ''}
+            ${error ? '!border-danger' : ''}
             ${className}
           `}
           {...props}
         />
 
         {rightIcon && (
-          <div className="absolute right-3.5 top-1/2 -translate-y-1/2 text-text-muted">
+          <div className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted flex items-center">
             {rightIcon}
           </div>
         )}
       </div>
 
       {error && (
-        <p className="text-xs text-danger flex items-center gap-1">
-          <span>⚠</span> {error}
+        <p className="text-xs flex items-center gap-1.5" style={{ color: 'var(--danger-text)' }}>
+          <AlertCircle size={12} className="flex-shrink-0" />
+          <span>{error}</span>
         </p>
       )}
 

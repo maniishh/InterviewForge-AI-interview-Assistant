@@ -1,28 +1,48 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>InterviewForge — AI Interview Preparation</title>
     <meta
       name="description"
-      content="Practice technical interviews with AI-powered feedback. Land your dream job at Google, Amazon, Microsoft and more."
+      content="Practice technical, behavioral, and system design interviews with AI-powered evaluation, analytics, and personalized learning roadmaps."
     />
+
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('interviewforge_theme') || 'light';
+          var resolved =
+            saved === 'system'
+              ? window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light'
+              : saved === 'dark'
+              ? 'dark'
+              : 'light';
+          var root = document.documentElement;
+          if (resolved === 'dark') root.classList.add('dark');
+          else root.classList.remove('dark');
+          root.setAttribute('data-theme', resolved);
+        } catch (e) {}
+      })();
+    </script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
 
     <link
       rel="icon"
       type="image/svg+xml"
-      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%236C63FF'/><text x='50%' y='55%' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='18' font-weight='700'>IF</text></svg>"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23635BFF'/><text x='50%' y='55%' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='16' font-weight='700'>IF</text></svg>"
     />
   </head>
-  <body class="bg-[#0A0A0F] text-[#F0EFF8] antialiased">
+  <body class="antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

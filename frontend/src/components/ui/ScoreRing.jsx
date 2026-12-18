@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react';
+import useTheme from '../../hooks/useTheme';
 
-const getScoreColor = (score) => {
-  if (score >= 8) return '#00D9A3';
-  if (score >= 6) return '#6C63FF';
-  if (score >= 4) return '#FFB547';
-  return '#FF5757';
+const getScoreColor = (score, isDark) => {
+  if (score >= 8) return isDark ? '#00D9A3' : '#10B981';
+  if (score >= 6) return isDark ? '#6C63FF' : '#635BFF';
+  if (score >= 4) return isDark ? '#FFB547' : '#F59E0B';
+  return isDark ? '#FF5757' : '#EF4444';
 };
 
 const getScoreLabel = (score) => {
@@ -24,11 +25,15 @@ const ScoreRing = ({
   animate = true,
   className = '',
 }) => {
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === 'dark';
+
   const circleRef = useRef(null);
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
-  const color = getScoreColor(score);
-  const offset = circumference - (score / 10) * circumference;
+  const safeScore = Math.max(0, Math.min(10, Number(score) || 0));
+  const color = getScoreColor(safeScore, isDark);
+  const offset = circumference - (safeScore / 10) * circumference;
 
   useEffect(() => {
     if (!animate || !circleRef.current) return;
@@ -38,13 +43,13 @@ const ScoreRing = ({
     const timer = setTimeout(() => {
       if (circleRef.current) {
         circleRef.current.style.transition =
-          'stroke-dashoffset 1.5s cubic-bezier(0.34, 1.56, 0.64, 1)';
+          'stroke-dashoffset 1s cubic-bezier(0.22, 1, 0.36, 1)';
         circleRef.current.style.strokeDashoffset = offset;
       }
-    }, 100);
+    }, 60);
 
     return () => clearTimeout(timer);
-  }, [score, circumference, offset, animate]);
+  }, [safeScore, circumference, offset, animate]);
 
   return (
     <div className={`flex flex-col items-center gap-2 ${className}`}>
@@ -60,22 +65,8 @@ const ScoreRing = ({
             cy={size / 2}
             r={radius}
             fill="none"
-            stroke="#1E1E2E"
+            stroke="var(--track-bg)"
             strokeWidth={strokeWidth}
-          />
-
-          <circle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            fill="none"
-            stroke={color}
-            strokeWidth={strokeWidth}
-            strokeLinecap="round"
-            strokeDasharray={circumference}
-            strokeDashoffset={offset}
-            opacity={0.2}
-            filter="blur(4px)"
           />
 
           <circle
@@ -94,18 +85,15 @@ const ScoreRing = ({
 
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <span
-            className="font-mono font-bold leading-none"
-            style={{
-              fontSize: size * 0.22,
-              color,
-            }}
+            className="font-mono font-bold leading-none text-text-primary"
+            style={{ fontSize: Math.max(13, size * 0.23) }}
           >
-            {score.toFixed(1)}
+            {safeScore.toFixed(1)}
           </span>
 
           <span
-            className="text-text-muted font-mono leading-none mt-0.5"
-            style={{ fontSize: size * 0.1 }}
+            className="text-text-subtle font-mono leading-none mt-0.5"
+            style={{ fontSize: Math.max(9, size * 0.1) }}
           >
             /10
           </span>
@@ -114,13 +102,13 @@ const ScoreRing = ({
 
       {showLabel && label && (
         <div className="text-center">
-          <p className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+          <p className="text-xs font-semibold text-text-muted">
             {label}
           </p>
 
-          {score > 0 && (
-            <p className="text-xs mt-0.5" style={{ color }}>
-              {getScoreLabel(score)}
+          {safeScore > 0 && (
+            <p className="text-[11px] font-medium mt-0.5" style={{ color }}>
+              {getScoreLabel(safeScore)}
             </p>
           )}
         </div>

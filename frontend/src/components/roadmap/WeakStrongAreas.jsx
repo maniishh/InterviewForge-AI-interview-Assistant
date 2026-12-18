@@ -1,71 +1,35 @@
 import { AlertTriangle, CheckCircle2, TrendingUp, TrendingDown, Minus } from 'lucide-react';
+import Card from '../ui/Card';
+import Badge from '../ui/Badge';
 
 const AreaCard = ({ topic, score, trend, type }) => {
-  const colors = {
-    weak: { text: '#FF5757', bg: 'rgba(255,87,87,0.08)', border: 'rgba(255,87,87,0.2)' },
-    strong: { text: '#00D9A3', bg: 'rgba(0,217,163,0.08)', border: 'rgba(0,217,163,0.2)' },
-    developing: { text: '#6C63FF', bg: 'rgba(108,99,255,0.08)', border: 'rgba(108,99,255,0.2)' },
+  const palette = {
+    weak: { color: 'var(--danger)', tone: 'tone-danger' },
+    strong: { color: 'var(--success)', tone: 'tone-success' },
+    developing: { color: 'var(--accent)', tone: 'tone-accent' },
   };
 
-  const c = colors[type] || colors.developing;
+  const c = palette[type] || palette.developing;
   const pct = Math.round(((score || 0) / 10) * 100);
 
   return (
-    <div
-      style={{
-        background: c.bg,
-        border: `1px solid ${c.border}`,
-        borderRadius: '10px',
-        padding: '12px 14px',
-        marginBottom: '8px',
-      }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: '6px',
-        }}
-      >
-        <span style={{ fontSize: '13px', fontWeight: '500', color: '#F0EFF8' }}>
-          {topic}
-        </span>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          {trend === 'improving' && <TrendingUp size={11} color="#00D9A3" />}
-          {trend === 'declining' && <TrendingDown size={11} color="#FF5757" />}
-          {(!trend || trend === 'stable') && <Minus size={11} color="#6B6A7D" />}
-
-          <span
-            style={{
-              fontSize: '12px',
-              fontWeight: '700',
-              fontFamily: 'monospace',
-              color: c.text,
-            }}
-          >
-            {score?.toFixed(1) || '—'}/10
+    <div className={`rounded-xl border p-3.5 ${c.tone}`}>
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <span className="text-xs font-semibold text-text-primary">{topic}</span>
+        <div className="flex items-center gap-1.5">
+          {trend === 'improving' && <TrendingUp size={12} style={{ color: 'var(--success)' }} />}
+          {trend === 'declining' && <TrendingDown size={12} style={{ color: 'var(--danger)' }} />}
+          {(!trend || trend === 'stable') && <Minus size={12} className="text-text-subtle" />}
+          <span className="text-xs font-mono font-bold" style={{ color: c.color }}>
+            {score ? `${score.toFixed(1)}/10` : 'Priority'}
           </span>
         </div>
       </div>
 
-      <div
-        style={{
-          height: '4px',
-          background: '#1E1E2E',
-          borderRadius: '2px',
-          overflow: 'hidden',
-        }}
-      >
+      <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--track-bg)' }}>
         <div
-          style={{
-            height: '100%',
-            borderRadius: '2px',
-            width: `${pct}%`,
-            background: c.text,
-            transition: 'width 0.8s cubic-bezier(0.34,1.56,0.64,1)',
-          }}
+          className="h-full rounded-full transition-all duration-700"
+          style={{ width: `${pct || 35}%`, background: c.color }}
         />
       </div>
     </div>
@@ -82,87 +46,52 @@ const WeakStrongAreas = ({ roadmap, topics }) => {
 
   const displayWeak = weakTopics.length
     ? weakTopics
-    : snapshotWeak.map(t => ({ topic: t, avgScore: 0 }));
+    : snapshotWeak.map((t) => ({ topic: t, avgScore: 0 }));
 
   const displayStrong = strongTopics.length
     ? strongTopics
-    : snapshotStrong.map(t => ({ topic: t, avgScore: 8 }));
+    : snapshotStrong.map((t) => ({ topic: t, avgScore: 8 }));
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-      <div
-        style={{
-          background: '#111118',
-          border: '1px solid rgba(255,87,87,0.2)',
-          borderRadius: '16px',
-          padding: '20px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-          <div
-            style={{
-              width: '30px',
-              height: '30px',
-              borderRadius: '8px',
-              background: 'rgba(255,87,87,0.1)',
-              border: '1px solid rgba(255,87,87,0.2)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <AlertTriangle size={14} color="#FF5757" />
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <Card className="p-5">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl border tone-danger flex items-center justify-center">
+              <AlertTriangle size={15} />
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-text-primary">Priority Focus Areas</h3>
+              <p className="text-xs text-text-muted">Targeted in your weekly plan</p>
+            </div>
           </div>
-
-          <div>
-            <p style={{ fontSize: '13px', fontWeight: '700', color: '#F0EFF8' }}>Focus Areas</p>
-            <p style={{ fontSize: '11px', color: '#6B6A7D' }}>Prioritised in your roadmap</p>
-          </div>
-
-          {displayWeak.length > 0 && (
-            <span
-              style={{
-                marginLeft: 'auto',
-                fontSize: '11px',
-                fontWeight: '700',
-                padding: '2px 8px',
-                borderRadius: '999px',
-                background: 'rgba(255,87,87,0.1)',
-                border: '1px solid rgba(255,87,87,0.2)',
-                color: '#FF5757',
-              }}
-            >
-              {displayWeak.length}
-            </span>
-          )}
+          {displayWeak.length > 0 && <Badge variant="danger">{displayWeak.length}</Badge>}
         </div>
 
         {displayWeak.length === 0 ? (
-          <p style={{ fontSize: '13px', color: '#6B6A7D', fontStyle: 'italic' }}>
-            No weak areas identified — great start!
+          <p className="text-xs text-text-muted py-3 bg-base rounded-xl text-center border border-border">
+            No weak areas identified — keep building consistency!
           </p>
         ) : (
-          displayWeak.map(t => (
-            <AreaCard key={t.topic} topic={t.topic} score={t.avgScore} trend={t.trend} type="weak" />
-          ))
+          <div className="space-y-2.5">
+            {displayWeak.map((t) => (
+              <AreaCard
+                key={t.topic}
+                topic={t.topic}
+                score={t.avgScore}
+                trend={t.trend}
+                type="weak"
+              />
+            ))}
+          </div>
         )}
 
         {devTopics.length > 0 && (
-          <>
-            <div style={{ height: '1px', background: '#1E1E2E', margin: '12px 0' }} />
-            <p
-              style={{
-                fontSize: '10px',
-                color: '#3D3C52',
-                marginBottom: '8px',
-                textTransform: 'uppercase',
-                letterSpacing: '0.06em',
-              }}
-            >
+          <div className="mt-4 pt-3 border-t border-border space-y-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-text-subtle">
               Developing
             </p>
-
-            {devTopics.slice(0, 3).map(t => (
+            {devTopics.slice(0, 3).map((t) => (
               <AreaCard
                 key={t.topic}
                 topic={t.topic}
@@ -171,67 +100,42 @@ const WeakStrongAreas = ({ roadmap, topics }) => {
                 type="developing"
               />
             ))}
-          </>
+          </div>
         )}
-      </div>
+      </Card>
 
-      <div
-        style={{
-          background: '#111118',
-          border: '1px solid rgba(0,217,163,0.2)',
-          borderRadius: '16px',
-          padding: '20px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-          <div
-            style={{
-              width: '30px',
-              height: '30px',
-              borderRadius: '8px',
-              background: 'rgba(0,217,163,0.1)',
-              border: '1px solid rgba(0,217,163,0.2)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <CheckCircle2 size={14} color="#00D9A3" />
+      <Card className="p-5">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl border tone-success flex items-center justify-center">
+              <CheckCircle2 size={15} />
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-text-primary">Strong Areas</h3>
+              <p className="text-xs text-text-muted">Topics scoring 7.0+</p>
+            </div>
           </div>
-
-          <div>
-            <p style={{ fontSize: '13px', fontWeight: '700', color: '#F0EFF8' }}>Strong Areas</p>
-            <p style={{ fontSize: '11px', color: '#6B6A7D' }}>Keep practising these</p>
-          </div>
-
-          {displayStrong.length > 0 && (
-            <span
-              style={{
-                marginLeft: 'auto',
-                fontSize: '11px',
-                fontWeight: '700',
-                padding: '2px 8px',
-                borderRadius: '999px',
-                background: 'rgba(0,217,163,0.1)',
-                border: '1px solid rgba(0,217,163,0.2)',
-                color: '#00D9A3',
-              }}
-            >
-              {displayStrong.length}
-            </span>
-          )}
+          {displayStrong.length > 0 && <Badge variant="success">{displayStrong.length}</Badge>}
         </div>
 
         {displayStrong.length === 0 ? (
-          <p style={{ fontSize: '13px', color: '#6B6A7D', fontStyle: 'italic' }}>
-            Complete more interviews to identify strong areas
+          <p className="text-xs text-text-muted py-3 bg-base rounded-xl text-center border border-border">
+            Complete more interviews to surface your top strengths.
           </p>
         ) : (
-          displayStrong.map(t => (
-            <AreaCard key={t.topic} topic={t.topic} score={t.avgScore} trend={t.trend} type="strong" />
-          ))
+          <div className="space-y-2.5">
+            {displayStrong.map((t) => (
+              <AreaCard
+                key={t.topic}
+                topic={t.topic}
+                score={t.avgScore}
+                trend={t.trend}
+                type="strong"
+              />
+            ))}
+          </div>
         )}
-      </div>
+      </Card>
     </div>
   );
 };

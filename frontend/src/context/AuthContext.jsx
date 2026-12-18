@@ -60,7 +60,7 @@ export const AuthProvider = ({ children }) => {
     const { user } = data.data;
     localStorage.setItem('user', JSON.stringify(user));
     dispatch({ type: 'LOGIN_SUCCESS', payload: { user } });
-    navigate('/setup');
+    navigate('/dashboard');
   }, [navigate]);
 
   const register = useCallback(async (name, email, password, confirmPassword) => {
@@ -68,7 +68,7 @@ export const AuthProvider = ({ children }) => {
     const { user } = data.data;
     localStorage.setItem('user', JSON.stringify(user));
     dispatch({ type: 'LOGIN_SUCCESS', payload: { user } });
-    navigate('/setup');
+    navigate('/dashboard');
   }, [navigate]);
 
   const loginDemo = useCallback(async () => {
@@ -76,7 +76,7 @@ export const AuthProvider = ({ children }) => {
     const { user } = data.data;
     localStorage.setItem('user', JSON.stringify(user));
     dispatch({ type: 'LOGIN_SUCCESS', payload: { user } });
-    navigate('/setup');
+    navigate('/dashboard');
   }, [navigate]);
 
   const logout = useCallback(async () => {

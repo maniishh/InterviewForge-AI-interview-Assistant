@@ -9,9 +9,9 @@ const ProtectedRoute = ({ children }) => {
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-base">
-        <div className="flex flex-col items-center gap-4">
-          <Spinner size="xl" />
-          <p className="text-text-muted text-sm animate-pulse">Loading...</p>
+        <div className="flex flex-col items-center gap-3">
+          <Spinner size="lg" />
+          <p className="text-text-muted text-sm font-medium">Loading workspace...</p>
         </div>
       </div>
     );
