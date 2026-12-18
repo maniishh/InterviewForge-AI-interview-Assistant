@@ -2,13 +2,12 @@ const Card = ({
   children,
   className = '',
   elevated = false,
-  gradient = false,
+  hover = false,
   ...props
 }) => (
   <div
     className={`
-      ${elevated ? 'card-elevated' : 'card'}
-      ${gradient ? 'border-gradient' : ''}
+      ${elevated ? 'card-elevated' : hover ? 'card-hover' : 'card'}
       ${className}
     `}
     {...props}

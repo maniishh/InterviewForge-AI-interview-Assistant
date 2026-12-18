@@ -1,225 +1,109 @@
-// frontend/src/components/analytics/TopicAnalysis.jsx
 import { TrendingUp, TrendingDown, Minus, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import Card from '../ui/Card';
+import Badge from '../ui/Badge';
 
 const TrendIcon = ({ trend }) => {
-  if (trend === 'improving') return <TrendingUp size={12} color="#00D9A3" />;
-  if (trend === 'declining') return <TrendingDown size={12} color="#FF5757" />;
-  return <Minus size={12} color="#6B6A7D" />;
+  if (trend === 'improving') return <TrendingUp size={13} style={{ color: 'var(--success)' }} />;
+  if (trend === 'declining') return <TrendingDown size={13} style={{ color: 'var(--danger)' }} />;
+  return <Minus size={13} className="text-text-subtle" />;
 };
 
 const TopicBar = ({ topic, avgScore, attempts, trend, type }) => {
-  const color = type === 'strong' ? '#00D9A3'
-              : type === 'weak' ? '#FF5757'
-              : '#6C63FF';
-
-  const pct = Math.round((avgScore / 10) * 100);
+  const barColor =
+    type === 'strong' ? 'var(--success)' : type === 'weak' ? 'var(--danger)' : 'var(--accent)';
+  const pct = Math.round(((avgScore || 0) / 10) * 100);
 
   return (
-    <div style={{ marginBottom: '16px' }}>
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: '6px'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 min-w-0">
           <TrendIcon trend={trend} />
-          <span style={{ fontSize: '13px', fontWeight: '500', color: '#F0EFF8' }}>
-            {topic}
-          </span>
-          <span style={{ fontSize: '11px', color: '#6B6A7D' }}>
-            ×{attempts}
-          </span>
+          <span className="text-sm font-medium text-text-primary truncate">{topic}</span>
+          <span className="text-[11px] font-mono text-text-subtle">×{attempts}</span>
         </div>
-        <span style={{
-          fontSize: '13px',
-          fontWeight: '700',
-          fontFamily: 'JetBrains Mono, monospace',
-          color,
-        }}>
-          {avgScore.toFixed(1)}
+        <span className="text-xs font-mono font-bold" style={{ color: barColor }}>
+          {(avgScore || 0).toFixed(1)}
         </span>
       </div>
-
-      <div style={{
-        height: '6px',
-        background: '#1E1E2E',
-        borderRadius: '3px',
-        overflow: 'hidden',
-      }}>
-        <div style={{
-          height: '100%',
-          borderRadius: '3px',
-          width: `${pct}%`,
-          background: `linear-gradient(90deg, ${color}80, ${color})`,
-          transition: 'width 0.8s cubic-bezier(0.34, 1.56, 0.64, 1)',
-        }} />
+      <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--track-bg)' }}>
+        <div
+          className="h-full rounded-full transition-all duration-700"
+          style={{ width: `${pct}%`, background: barColor }}
+        />
       </div>
     </div>
   );
 };
 
-const EmptyState = ({ message }) => (
-  <div style={{
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: '80px',
-    color: '#6B6A7D',
-    fontSize: '13px',
-    fontStyle: 'italic',
-  }}>
-    {message}
-  </div>
-);
-
 const TopicAnalysis = ({ topics }) => {
   const { weak = [], strong = [], developing = [] } = topics || {};
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-      <div style={{
-        background: '#111118',
-        border: '1px solid rgba(255,87,87,0.2)',
-        borderRadius: '16px',
-        padding: '24px',
-      }}>
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          marginBottom: '20px'
-        }}>
-          <div style={{
-            width: '32px',
-            height: '32px',
-            borderRadius: '9px',
-            background: 'rgba(255,87,87,0.1)',
-            border: '1px solid rgba(255,87,87,0.2)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}>
-            <AlertTriangle size={14} color="#FF5757" />
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <Card className="p-6">
+        <div className="flex items-center justify-between gap-3 mb-5">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl border tone-danger flex items-center justify-center">
+              <AlertTriangle size={15} />
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-text-primary">Focus Areas</h3>
+              <p className="text-xs text-text-muted">Topics scoring below 5.5</p>
+            </div>
           </div>
-          <div>
-            <h3 style={{ fontSize: '14px', fontWeight: '700', color: '#F0EFF8' }}>
-              Focus Areas
-            </h3>
-            <p style={{ fontSize: '11px', color: '#6B6A7D' }}>
-              Topics scoring below 5.5 · practise these
-            </p>
-          </div>
-          {weak.length > 0 && (
-            <span style={{
-              marginLeft: 'auto',
-              fontSize: '11px',
-              fontWeight: '700',
-              fontFamily: 'monospace',
-              padding: '2px 8px',
-              borderRadius: '999px',
-              background: 'rgba(255,87,87,0.1)',
-              border: '1px solid rgba(255,87,87,0.2)',
-              color: '#FF5757',
-            }}>
-              {weak.length}
-            </span>
-          )}
+          {weak.length > 0 && <Badge variant="danger">{weak.length}</Badge>}
         </div>
 
         {weak.length === 0 ? (
-          <EmptyState message="No weak topics yet — keep going!" />
+          <p className="text-xs text-text-muted py-4 text-center bg-base rounded-xl border border-border">
+            No weak topics detected — great consistency!
+          </p>
         ) : (
-          weak.map(t => (
-            <TopicBar key={t.topic} {...t} type="weak" />
-          ))
+          <div className="space-y-4">
+            {weak.map((t) => (
+              <TopicBar key={t.topic} {...t} type="weak" />
+            ))}
+          </div>
         )}
 
         {developing.length > 0 && (
-          <>
-            <div style={{
-              height: '1px',
-              background: '#1E1E2E',
-              margin: '16px 0',
-              position: 'relative',
-            }}>
-              <span style={{
-                position: 'absolute',
-                top: '-9px',
-                left: '50%',
-                transform: 'translateX(-50%)',
-                background: '#111118',
-                padding: '0 8px',
-                fontSize: '10px',
-                color: '#3D3C52',
-              }}>
-                developing
-              </span>
-            </div>
-            {developing.slice(0, 3).map(t => (
+          <div className="mt-5 pt-4 border-t border-border space-y-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-text-subtle">
+              Developing (5.5 – 6.9)
+            </p>
+            {developing.slice(0, 3).map((t) => (
               <TopicBar key={t.topic} {...t} type="developing" />
             ))}
-          </>
+          </div>
         )}
-      </div>
+      </Card>
 
-      <div style={{
-        background: '#111118',
-        border: '1px solid rgba(0,217,163,0.2)',
-        borderRadius: '16px',
-        padding: '24px',
-      }}>
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          marginBottom: '20px'
-        }}>
-          <div style={{
-            width: '32px',
-            height: '32px',
-            borderRadius: '9px',
-            background: 'rgba(0,217,163,0.1)',
-            border: '1px solid rgba(0,217,163,0.2)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}>
-            <CheckCircle2 size={14} color="#00D9A3" />
+      <Card className="p-6">
+        <div className="flex items-center justify-between gap-3 mb-5">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl border tone-success flex items-center justify-center">
+              <CheckCircle2 size={15} />
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-text-primary">Strong Areas</h3>
+              <p className="text-xs text-text-muted">Topics scoring 7.0 or higher</p>
+            </div>
           </div>
-          <div>
-            <h3 style={{ fontSize: '14px', fontWeight: '700', color: '#F0EFF8' }}>
-              Strong Areas
-            </h3>
-            <p style={{ fontSize: '11px', color: '#6B6A7D' }}>
-              Topics scoring 7.0+ · maintain these
-            </p>
-          </div>
-          {strong.length > 0 && (
-            <span style={{
-              marginLeft: 'auto',
-              fontSize: '11px',
-              fontWeight: '700',
-              fontFamily: 'monospace',
-              padding: '2px 8px',
-              borderRadius: '999px',
-              background: 'rgba(0,217,163,0.1)',
-              border: '1px solid rgba(0,217,163,0.2)',
-              color: '#00D9A3',
-            }}>
-              {strong.length}
-            </span>
-          )}
+          {strong.length > 0 && <Badge variant="success">{strong.length}</Badge>}
         </div>
 
         {strong.length === 0 ? (
-          <EmptyState message="Score 7+ on a topic to see it here" />
+          <p className="text-xs text-text-muted py-4 text-center bg-base rounded-xl border border-border">
+            Score 7.0+ on a topic to highlight it here.
+          </p>
         ) : (
-          strong.map(t => (
-            <TopicBar key={t.topic} {...t} type="strong" />
-          ))
+          <div className="space-y-4">
+            {strong.map((t) => (
+              <TopicBar key={t.topic} {...t} type="strong" />
+            ))}
+          </div>
         )}
-      </div>
+      </Card>
     </div>
   );
 };

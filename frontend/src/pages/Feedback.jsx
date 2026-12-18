@@ -1,114 +1,146 @@
-// src/pages/Feedback.jsx
-import { useLocation, useNavigate, Link } from 'react-router-dom';
-import {
-  Trophy, RotateCcw, History, ChevronDown, ChevronUp,
-  CheckCircle2, Lightbulb, AlertCircle, Star
-} from 'lucide-react';
 import { useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  Trophy,
+  RotateCcw,
+  History,
+  ChevronDown,
+  ChevronUp,
+  CheckCircle2,
+  Lightbulb,
+  AlertCircle,
+  Map,
+  ArrowRight,
+  Clock,
+  Layers,
+} from 'lucide-react';
 import ScoreRing from '../components/ui/ScoreRing';
 import Card from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
-import { Map } from 'lucide-react';
 
 const PERFORMANCE_CONFIG = {
-  Outstanding: { color: '#00D9A3', bg: 'bg-success/10', border: 'border-success/20' },
-  Strong:      { color: '#6C63FF', bg: 'bg-accent/10',  border: 'border-accent/20'  },
-  Developing:  { color: '#FFB547', bg: 'bg-warning/10', border: 'border-warning/20' },
-  'Needs Work':{ color: '#FF5757', bg: 'bg-danger/10',  border: 'border-danger/20'  },
-  Beginning:   { color: '#FF5757', bg: 'bg-danger/10',  border: 'border-danger/20'  },
+  Outstanding: { variant: 'success' },
+  Strong: { variant: 'accent' },
+  Developing: { variant: 'warning' },
+  'Needs Work': { variant: 'danger' },
+  Beginning: { variant: 'danger' },
+};
+
+const derivePerformanceLabel = (score = 0) => {
+  if (score >= 9) return 'Outstanding';
+  if (score >= 7) return 'Strong';
+  if (score >= 5) return 'Developing';
+  if (score >= 3) return 'Needs Work';
+  return 'Beginning';
 };
 
 const QuestionAccordion = ({ question, answer, evaluation, index }) => {
   const [open, setOpen] = useState(index === 0);
 
+  const score = evaluation?.overallScore;
+  const scoreBadge =
+    score >= 7 ? 'tone-success' : score >= 5 ? 'tone-accent' : 'tone-danger';
+
   return (
-    <div className="border border-border rounded-2xl overflow-hidden transition-all duration-200">
+    <Card className="overflow-hidden">
       <button
-        onClick={() => setOpen(p => !p)}
-        className="w-full flex items-center justify-between p-5
-                   bg-surface hover:bg-elevated transition-colors duration-200"
+        type="button"
+        onClick={() => setOpen((p) => !p)}
+        className="w-full flex items-center justify-between p-5 text-left hover:bg-elevated/60 transition-colors"
       >
-        <div className="flex items-center gap-3 text-left flex-1 min-w-0">
-          <div className="w-7 h-7 rounded-lg bg-accent/10 border border-accent/20
-                          flex items-center justify-center flex-shrink-0">
-            <span className="text-accent font-mono text-xs font-bold">Q{index + 1}</span>
+        <div className="flex items-center gap-3.5 flex-1 min-w-0">
+          <div className="w-8 h-8 rounded-xl border tone-accent flex items-center justify-center flex-shrink-0">
+            <span className="font-mono text-xs font-bold">Q{index + 1}</span>
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-text-primary truncate">
+            <p className="text-sm font-semibold text-text-primary truncate">
               {question.text}
             </p>
-            <div className="flex items-center gap-2 mt-1">
+            <div className="flex items-center gap-2 mt-1.5 flex-wrap">
               <Badge variant={question.type}>{question.type}</Badge>
-              <span className="text-xs text-text-muted">{question.category}</span>
+              {question.category && (
+                <span className="text-xs text-text-muted">{question.category}</span>
+              )}
             </div>
           </div>
         </div>
 
         <div className="flex items-center gap-3 ml-4 flex-shrink-0">
           {evaluation && (
-            <span className="font-mono font-bold text-sm"
-                  style={{
-                    color: evaluation.overallScore >= 7 ? '#00D9A3'
-                         : evaluation.overallScore >= 5 ? '#6C63FF'
-                         : '#FF5757'
-                  }}>
+            <span className={`px-2.5 py-1 rounded-lg border font-mono font-bold text-xs ${scoreBadge}`}>
               {evaluation.overallScore?.toFixed(1)}/10
             </span>
           )}
-          {open
-            ? <ChevronUp size={16} className="text-text-muted" />
-            : <ChevronDown size={16} className="text-text-muted" />
-          }
+          {open ? (
+            <ChevronUp size={16} className="text-text-muted" />
+          ) : (
+            <ChevronDown size={16} className="text-text-muted" />
+          )}
         </div>
       </button>
 
       {open && (
-        <div className="border-t border-border bg-base/50 p-5 space-y-5 animate-fade-in">
-
-          {/* Answer */}
+        <div className="border-t border-border bg-base/70 p-5 space-y-5 animate-fade-in">
           <div>
-            <p className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-2">
+            <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-2">
               Your Answer
             </p>
-            <p className="text-sm text-text-primary leading-relaxed bg-elevated
-                          rounded-xl px-4 py-3 border border-border">
+            <div className="text-sm text-text-primary leading-relaxed bg-surface rounded-xl px-4 py-3 border border-border">
               {answer?.text || <span className="text-text-muted italic">No answer provided</span>}
-            </p>
+            </div>
           </div>
 
-          {/* Scores */}
           {evaluation && (
             <>
-              <div className="grid grid-cols-4 gap-3">
-                <ScoreRing score={evaluation.technicalScore     || 0} size={80} label="Technical" />
-                <ScoreRing score={evaluation.communicationScore || 0} size={80} label="Communication" />
-                <ScoreRing score={evaluation.depthScore         || 0} size={80} label="Depth" />
-                <ScoreRing score={evaluation.overallScore       || 0} size={80} label="Overall" />
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-surface border border-border rounded-xl p-4">
+                <ScoreRing score={evaluation.technicalScore || 0} size={76} label="Technical" />
+                <ScoreRing score={evaluation.communicationScore || 0} size={76} label="Communication" />
+                <ScoreRing score={evaluation.depthScore || 0} size={76} label="Depth" />
+                <ScoreRing score={evaluation.overallScore || 0} size={76} label="Overall" />
               </div>
 
               <div className="space-y-3">
                 {[
-                  { icon: AlertCircle,  label: 'Feedback',     color: '#6C63FF', text: evaluation.feedback },
-                  { icon: CheckCircle2, label: 'Strengths',    color: '#00D9A3', text: evaluation.strengths },
-                  { icon: Lightbulb,    label: 'Improvements', color: '#FFB547', text: evaluation.improvements },
-                ].map(({ icon: Icon, label, color, text }) => text && (
-                  <div key={label} className="flex items-start gap-3">
-                    <Icon size={14} style={{ color }} className="flex-shrink-0 mt-0.5" />
-                    <div>
-                      <span className="text-xs font-semibold uppercase tracking-wider mr-2"
-                            style={{ color }}>{label}:</span>
-                      <span className="text-xs text-text-muted leading-relaxed">{text}</span>
-                    </div>
-                  </div>
-                ))}
+                  {
+                    icon: AlertCircle,
+                    label: 'Feedback',
+                    cls: 'tone-accent',
+                    text: evaluation.feedback,
+                  },
+                  {
+                    icon: CheckCircle2,
+                    label: 'Strengths',
+                    cls: 'tone-success',
+                    text: evaluation.strengths,
+                  },
+                  {
+                    icon: Lightbulb,
+                    label: 'Areas for Improvement',
+                    cls: 'tone-warning',
+                    text: evaluation.improvements,
+                  },
+                ].map(
+                  ({ icon: Icon, label, cls, text }) =>
+                    text && (
+                      <div key={label} className="flex items-start gap-3">
+                        <div className={`w-7 h-7 rounded-lg border flex items-center justify-center flex-shrink-0 mt-0.5 ${cls}`}>
+                          <Icon size={14} />
+                        </div>
+                        <div>
+                          <p className="text-xs font-semibold text-text-primary">{label}</p>
+                          <p className="text-sm text-text-muted leading-relaxed mt-0.5">{text}</p>
+                        </div>
+                      </div>
+                    )
+                )}
 
                 {evaluation.suggestedAnswer && (
-                  <div className="p-3 rounded-xl bg-elevated border border-border">
-                    <p className="text-xs font-semibold text-text-muted mb-1">
-                      💡 Ideal Answer
+                  <div className="p-4 rounded-xl bg-surface border border-border">
+                    <p className="text-xs font-semibold text-text-primary mb-1">
+                      AI Suggested Answer Outline
                     </p>
-                    <p className="text-xs text-text-primary leading-relaxed">
+                    <p className="text-xs sm:text-sm text-text-muted leading-relaxed">
                       {evaluation.suggestedAnswer}
                     </p>
                   </div>
@@ -118,159 +150,230 @@ const QuestionAccordion = ({ question, answer, evaluation, index }) => {
           )}
         </div>
       )}
-    </div>
+    </Card>
   );
 };
 
 const Feedback = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const result   = location.state?.result;
+  const result = location.state?.result;
 
   if (!result) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-4">
-        <p className="text-text-muted">No feedback data found.</p>
-        <Button onClick={() => navigate('/setup')}>Start New Interview</Button>
-      </div>
+      <Card className="p-12 text-center max-w-lg mx-auto my-12">
+        <p className="text-base font-semibold text-text-primary mb-1">No feedback session selected</p>
+        <p className="text-sm text-text-muted mb-6">
+          Open a completed interview from History or start a new mock interview.
+        </p>
+        <div className="flex justify-center gap-3">
+          <Button variant="secondary" onClick={() => navigate('/history')}>
+            View History
+          </Button>
+          <Button onClick={() => navigate('/setup')}>Start New Interview</Button>
+        </div>
+      </Card>
     );
   }
 
   const {
-    session, overallScore, avgTechnicalScore,
-    avgCommunicationScore, avgDepthScore,
-    performance, durationMinutes, totalQuestions, answeredQuestions,
+    session,
+    overallScore = 0,
+    avgTechnicalScore = 0,
+    avgCommunicationScore = 0,
+    avgDepthScore = 0,
+    performance,
+    durationMinutes,
+    totalQuestions,
+    answeredQuestions,
   } = result;
 
-  const perfConfig = PERFORMANCE_CONFIG[performance?.label] || PERFORMANCE_CONFIG.Developing;
+  const label = performance?.label || derivePerformanceLabel(overallScore);
+  const perfConfig = PERFORMANCE_CONFIG[label] || PERFORMANCE_CONFIG.Developing;
+  const resolvedDuration = durationMinutes ?? session?.storedDurationMinutes;
+  const evaluations = session?.evaluations || [];
+
+  const keyStrengths = evaluations.map((e) => e.strengths).filter(Boolean);
+  const keyImprovements = evaluations.map((e) => e.improvements).filter(Boolean);
 
   return (
-    <div className="min-h-screen bg-base pb-16">
-      <div className="max-w-4xl mx-auto px-4 pt-8">
+    <div className="space-y-6 page-enter">
+      <Card className="p-6 sm:p-8">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-3">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <Badge variant={perfConfig.variant}>
+                <Trophy size={12} /> {label}
+              </Badge>
+              {session?.difficulty && (
+                <Badge variant="default" className="capitalize">
+                  {session.difficulty}
+                </Badge>
+              )}
+            </div>
 
-        {/* ── HERO ── */}
-        <div className="text-center mb-10 animate-slide-up gradient-mesh
-                        rounded-3xl p-10 border border-border">
-          <div className="flex justify-center mb-4">
-            <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-full
-                            border text-sm font-semibold
-                            ${perfConfig.bg} ${perfConfig.border}`}
-                 style={{ color: perfConfig.color }}>
-              <Trophy size={16} />
-              {performance?.label || 'Completed'}
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-text-primary">
+              {session?.company} · {session?.jobRole}
+            </h1>
+
+            <div className="flex items-center gap-4 text-xs text-text-muted flex-wrap">
+              <span className="inline-flex items-center gap-1.5">
+                <Layers size={13} className="text-accent" />
+                <strong className="font-mono text-text-primary">{answeredQuestions ?? 0}</strong>/
+                {totalQuestions ?? session?.questions?.length ?? 0} questions answered
+              </span>
+              {resolvedDuration != null && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Clock size={13} className="text-accent" />
+                  <strong className="font-mono text-text-primary">{resolvedDuration}</strong> minutes
+                </span>
+              )}
             </div>
           </div>
 
-          <h1 className="text-4xl font-bold text-text-primary mb-2">
-            Interview Complete!
-          </h1>
-          <p className="text-text-muted mb-8">
-            {session?.company} · {session?.jobRole} · {session?.difficulty}
-          </p>
-
-          {/* Main score ring */}
-          <div className="flex justify-center mb-8">
-            <ScoreRing
-              score={overallScore || 0}
-              size={160}
-              strokeWidth={12}
-              label="Overall Score"
-              showLabel
-            />
-          </div>
-
-          {/* 3 dimension scores */}
-          <div className="grid grid-cols-3 gap-6 max-w-lg mx-auto">
-            <ScoreRing score={avgTechnicalScore     || 0} size={100} label="Technical"     />
-            <ScoreRing score={avgCommunicationScore || 0} size={100} label="Communication" />
-            <ScoreRing score={avgDepthScore         || 0} size={100} label="Depth"         />
-          </div>
-
-          {/* Session meta */}
-          <div className="flex items-center justify-center gap-6 mt-8
-                          pt-8 border-t border-border text-sm text-text-muted">
-            <div>
-              <span className="font-mono font-bold text-text-primary">
-                {answeredQuestions}
-              </span>/{totalQuestions} questions answered
+          <div className="flex items-center gap-5 sm:gap-7 flex-wrap justify-start lg:justify-end">
+            <ScoreRing score={overallScore} size={116} strokeWidth={10} label="Overall" showLabel />
+            <div className="grid grid-cols-3 gap-4 border-l border-border pl-5">
+              <ScoreRing score={avgTechnicalScore} size={78} strokeWidth={7} label="Technical" />
+              <ScoreRing score={avgCommunicationScore} size={78} strokeWidth={7} label="Clarity" />
+              <ScoreRing score={avgDepthScore} size={78} strokeWidth={7} label="Depth" />
             </div>
-            {durationMinutes && (
-              <div>
-                <span className="font-mono font-bold text-text-primary">
-                  {durationMinutes}
-                </span> minutes
-              </div>
-            )}
           </div>
         </div>
 
-        {/* ── SCORE BREAKDOWN CARDS ── */}
-        <div className="grid grid-cols-3 gap-4 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-7 pt-6 border-t border-border">
           {[
-            { label: 'Technical Accuracy', score: avgTechnicalScore,     desc: 'Correctness & algorithms' },
-            { label: 'Communication',      score: avgCommunicationScore, desc: 'Clarity & structure' },
-            { label: 'Depth of Knowledge', score: avgDepthScore,         desc: 'Edge cases & trade-offs' },
-          ].map(({ label, score, desc }) => {
-            const color = score >= 7 ? '#00D9A3' : score >= 5 ? '#6C63FF' : '#FF5757';
+            {
+              label: 'Technical Accuracy',
+              score: avgTechnicalScore,
+              desc: 'Correctness & algorithmic reasoning',
+            },
+            {
+              label: 'Communication',
+              score: avgCommunicationScore,
+              desc: 'Clarity, structure & pacing',
+            },
+            {
+              label: 'Depth of Knowledge',
+              score: avgDepthScore,
+              desc: 'Edge cases & system trade-offs',
+            },
+          ].map(({ label: dimLabel, score, desc }) => {
+            const pct = Math.round(((score || 0) / 10) * 100);
+            const barColor =
+              score >= 7 ? 'var(--success)' : score >= 5 ? 'var(--accent)' : 'var(--danger)';
             return (
-              <Card key={label} className="p-5 text-center">
-                <p className="text-xs text-text-muted mb-1">{desc}</p>
-                <p className="text-3xl font-bold font-mono mt-2"
-                   style={{ color }}>
-                  {score?.toFixed(1)}
-                </p>
-                <p className="text-xs font-semibold text-text-muted mt-1">{label}</p>
-              </Card>
+              <div key={dimLabel} className="p-4 rounded-xl bg-base border border-border">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-semibold text-text-primary">{dimLabel}</span>
+                  <span className="text-sm font-mono font-bold" style={{ color: barColor }}>
+                    {(score || 0).toFixed(1)}/10
+                  </span>
+                </div>
+                <p className="text-[11px] text-text-muted mb-2.5">{desc}</p>
+                <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--track-bg)' }}>
+                  <div
+                    className="h-full rounded-full transition-all duration-700"
+                    style={{ width: `${pct}%`, background: barColor }}
+                  />
+                </div>
+              </div>
             );
           })}
         </div>
+      </Card>
 
-        {/* ── PER QUESTION BREAKDOWN ── */}
-        <div className="mb-8">
-          <div className="flex items-center gap-2 mb-4">
-            <Star size={16} className="text-accent" />
-            <h2 className="font-bold text-text-primary">Question Breakdown</h2>
-          </div>
-          <div className="space-y-3">
-            {(session?.questions || []).map((q, i) => (
-              <QuestionAccordion
-                key={i}
-                index={i}
-                question={q}
-                answer={session?.answers?.find(a => a.questionIndex === i)}
-                evaluation={session?.evaluations?.find(e => e.questionIndex === i)}
-              />
-            ))}
-          </div>
+      {(keyStrengths.length > 0 || keyImprovements.length > 0) && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Card className="p-5">
+            <div className="flex items-center gap-2 mb-3">
+              <div className="w-7 h-7 rounded-lg border tone-success flex items-center justify-center">
+                <CheckCircle2 size={15} />
+              </div>
+              <h2 className="text-sm font-semibold text-text-primary">Key Strengths</h2>
+            </div>
+            <ul className="space-y-2">
+              {keyStrengths.slice(0, 3).map((item, idx) => (
+                <li key={idx} className="text-xs text-text-muted leading-relaxed flex items-start gap-2">
+                  <span className="font-bold mt-0.5" style={{ color: 'var(--success)' }}>•</span>
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+
+          <Card className="p-5">
+            <div className="flex items-center gap-2 mb-3">
+              <div className="w-7 h-7 rounded-lg border tone-warning flex items-center justify-center">
+                <Lightbulb size={15} />
+              </div>
+              <h2 className="text-sm font-semibold text-text-primary">Areas for Improvement</h2>
+            </div>
+            <ul className="space-y-2">
+              {keyImprovements.slice(0, 3).map((item, idx) => (
+                <li key={idx} className="text-xs text-text-muted leading-relaxed flex items-start gap-2">
+                  <span className="font-bold mt-0.5" style={{ color: 'var(--warning)' }}>•</span>
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
         </div>
+      )}
 
-        {/* ── CTA ── */}
-        <div className="flex gap-4">
+      <div>
+        <h2 className="text-base font-semibold text-text-primary mb-3">
+          Question-by-Question Feedback
+        </h2>
+        <div className="space-y-3">
+          {(session?.questions || []).map((q, i) => (
+            <QuestionAccordion
+              key={i}
+              index={i}
+              question={q}
+              answer={session?.answers?.find((a) => a.questionIndex === i)}
+              evaluation={session?.evaluations?.find((e) => e.questionIndex === i)}
+            />
+          ))}
+        </div>
+      </div>
+
+      <Card className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border tone-accent">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-accent">
+            Recommended Next Steps
+          </p>
+          <p className="text-sm font-semibold text-text-primary mt-0.5">
+            Turn this feedback into a personalized study plan or run another loop.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2.5">
           <Button
-            onClick={() => navigate('/setup')}
-            className="flex-1"
-            leftIcon={<RotateCcw size={16} />}
+            variant="secondary"
+            size="sm"
+            leftIcon={<History size={14} />}
+            onClick={() => navigate('/history')}
           >
-            Start New Interview
+            History
           </Button>
           <Button
             variant="secondary"
-            className="flex-1"
-            leftIcon={<History size={16} />}
-            onClick={() => navigate('/history')}
+            size="sm"
+            leftIcon={<Map size={14} />}
+            onClick={() => navigate('/roadmap')}
           >
-            View History
+            AI Roadmap
           </Button>
           <Button
-  variant="secondary"
-  className="flex-1"
-  leftIcon={<Map size={16} />}
-  onClick={() => navigate('/roadmap')}
->
-  View Roadmap
-</Button>
+            size="sm"
+            leftIcon={<RotateCcw size={14} />}
+            rightIcon={<ArrowRight size={14} />}
+            onClick={() => navigate('/setup')}
+          >
+            New Interview
+          </Button>
         </div>
-      </div>
+      </Card>
     </div>
   );
 };

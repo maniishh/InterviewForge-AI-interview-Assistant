@@ -6,14 +6,14 @@ const variants = {
   secondary: 'btn-secondary',
   ghost: 'btn-ghost',
   danger:
-    'inline-flex items-center justify-center gap-2 bg-danger/10 hover:bg-danger/20 text-danger border border-danger/30 hover:border-danger font-semibold text-sm px-5 py-2.5 rounded-xl transition-all duration-200 cursor-pointer disabled:opacity-50',
+    'inline-flex items-center justify-center gap-2 tone-danger border font-medium text-sm px-4 py-2.5 rounded-xl transition-all duration-150 cursor-pointer hover:opacity-90 disabled:opacity-50',
 };
 
 const sizes = {
-  sm: 'px-3 py-1.5 text-xs',
+  sm: 'px-3 py-1.5 text-xs rounded-lg',
   md: '',
-  lg: 'px-6 py-3 text-base',
-  xl: 'px-8 py-4 text-lg',
+  lg: 'px-5 py-3 text-sm',
+  xl: 'px-6 py-3.5 text-base',
 };
 
 const Button = forwardRef(({
@@ -31,14 +31,14 @@ const Button = forwardRef(({
   return (
     <button
       ref={ref}
-      className={`${variants[variant]} ${size !== 'md' ? sizes[size] : ''} ${className}`}
+      className={`${variants[variant] || variants.primary} ${size !== 'md' ? sizes[size] : ''} ${className}`}
       disabled={disabled || isLoading}
       {...props}
     >
       {isLoading ? (
         <>
-          <Spinner size="sm" />
-          {loadingText || children}
+          <Spinner size="sm" light={variant === 'primary'} />
+          <span>{loadingText || children}</span>
         </>
       ) : (
         <>

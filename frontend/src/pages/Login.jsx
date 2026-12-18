@@ -1,32 +1,56 @@
-// src/pages/Login.jsx
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Eye, EyeOff, ArrowRight, Brain, Code2, Trophy, Zap, UserCheck } from 'lucide-react';
+import {
+  Eye,
+  EyeOff,
+  ArrowRight,
+  Sparkles,
+  Brain,
+  BarChart3,
+  Map,
+  UserCheck,
+  AlertCircle,
+  CheckCircle2,
+  Mic,
+} from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
+import ThemeToggle from '../components/ui/ThemeToggle';
 
 const FEATURES = [
-  { icon: Brain,  title: 'AI-Powered Questions',  desc: 'Company-specific questions tailored to your target role' },
-  { icon: Code2,  title: '4-Dimension Scoring',   desc: 'Technical, Communication, Depth & Overall feedback' },
-  { icon: Trophy, title: 'Track Progress',         desc: 'Full history with detailed per-question breakdown' },
+  {
+    icon: Brain,
+    title: 'Role & Company-Specific Questions',
+    desc: 'RAG-enhanced technical, behavioral, and system design prompts tailored to your target bar.',
+  },
+  {
+    icon: BarChart3,
+    title: '4-Dimension AI Evaluation',
+    desc: 'Deterministic scoring across technical accuracy, communication clarity, and depth.',
+  },
+  {
+    icon: Map,
+    title: 'Adaptive Study Roadmap',
+    desc: 'Weekly action plans generated directly from your weak topics and interview trends.',
+  },
 ];
 
 const Login = () => {
   const { login, loginDemo } = useAuth();
 
-  const [form,        setForm]        = useState({ email: '', password: '' });
-  const [errors,      setErrors]      = useState({});
-  const [showPass,    setShowPass]    = useState(false);
-  const [isLoading,   setIsLoading]   = useState(false);
+  const [form, setForm] = useState({ email: '', password: '' });
+  const [errors, setErrors] = useState({});
+  const [showPass, setShowPass] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
   const [serverError, setServerError] = useState('');
 
   const validate = () => {
     const e = {};
-    if (!form.email)                           e.email    = 'Email is required';
-    else if (!/\S+@\S+\.\S+/.test(form.email)) e.email    = 'Enter a valid email';
-    if (!form.password)                         e.password = 'Password is required';
+    if (!form.email) e.email = 'Email is required';
+    else if (!/\S+@\S+\.\S+/.test(form.email)) e.email = 'Enter a valid email address';
+    if (!form.password) e.password = 'Password is required';
     return e;
   };
 
@@ -34,7 +58,10 @@ const Login = () => {
     e.preventDefault();
     setServerError('');
     const errs = validate();
-    if (Object.keys(errs).length) { setErrors(errs); return; }
+    if (Object.keys(errs).length) {
+      setErrors(errs);
+      return;
+    }
     setErrors({});
     setIsLoading(true);
     try {
@@ -44,11 +71,6 @@ const Login = () => {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleChange = (field) => (e) => {
-    setForm(p => ({ ...p, [field]: e.target.value }));
-    if (errors[field]) setErrors(p => ({ ...p, [field]: '' }));
   };
 
   const handleDemoLogin = async () => {
@@ -63,291 +85,236 @@ const Login = () => {
     }
   };
 
+  const handleChange = (field) => (e) => {
+    setForm((p) => ({ ...p, [field]: e.target.value }));
+    if (errors[field]) setErrors((p) => ({ ...p, [field]: '' }));
+  };
+
   return (
-    <div className="min-h-screen w-full flex" style={{ background: '#0A0A0F' }}>
+    <div className="min-h-screen w-full flex bg-base relative">
+      {/* Top-right compact theme switcher */}
+      <div className="fixed top-4 right-4 z-20">
+        <ThemeToggle variant="segmented" compact />
+      </div>
 
-      {/* ── LEFT PANEL ── */}
-      <div
-        className="hidden lg:flex flex-col justify-between w-1/2 p-12 relative overflow-hidden"
-        style={{ background: '#111118', borderRight: '1px solid #1E1E2E' }}
-      >
-        {/* Background glow orbs */}
-        <div style={{
-          position: 'absolute', top: '15%', left: '-5%',
-          width: '400px', height: '400px', borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(108,99,255,0.12) 0%, transparent 70%)',
-          pointerEvents: 'none',
-        }} />
-        <div style={{
-          position: 'absolute', bottom: '10%', right: '-5%',
-          width: '350px', height: '350px', borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(0,217,163,0.08) 0%, transparent 70%)',
-          pointerEvents: 'none',
-        }} />
+      {/* Left Showcase Panel */}
+      <div className="hidden lg:flex flex-col justify-between w-[48%] bg-surface border-r border-border p-12 relative overflow-hidden">
+        <div
+          className="absolute inset-0 pointer-events-none opacity-70"
+          style={{
+            backgroundImage:
+              'radial-gradient(circle at 12% 18%, var(--accent-glow), transparent 42%), radial-gradient(circle at 88% 82%, var(--success-subtle), transparent 40%)',
+          }}
+        />
 
-        {/* Logo */}
-        <div className="flex items-center gap-3 relative z-10">
-          <div style={{
-            width: '40px', height: '40px', borderRadius: '10px',
-            background: '#6C63FF', display: 'flex', alignItems: 'center',
-            justifyContent: 'center', color: 'white', fontWeight: '700',
-            fontSize: '14px', boxShadow: '0 0 20px rgba(108,99,255,0.4)',
-          }}>
+        {/* Brand */}
+        <div className="relative z-10 flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-accent flex items-center justify-center text-white font-bold text-sm shadow-accent">
             IF
           </div>
-          <span style={{ fontSize: '18px', fontWeight: '700', color: '#F0EFF8' }}>
-            Interview<span style={{ color: '#6C63FF' }}>Forge</span>
+          <span className="text-lg font-bold tracking-tight text-text-primary">
+            Interview<span className="text-accent">Forge</span>
           </span>
         </div>
 
-        {/* Center content */}
-        <div className="relative z-10" style={{ margin: 'auto 0' }}>
-          {/* Badge */}
-          <div style={{
-            display: 'inline-flex', alignItems: 'center', gap: '6px',
-            padding: '6px 12px', borderRadius: '999px',
-            background: 'rgba(108,99,255,0.1)', border: '1px solid rgba(108,99,255,0.25)',
-            color: '#6C63FF', fontSize: '12px', fontWeight: '500',
-            marginBottom: '24px',
-          }}>
-            <Zap size={11} />
-            AI-Powered Interview Preparation
+        {/* Center Content */}
+        <div className="relative z-10 my-auto py-8 max-w-lg">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border tone-accent text-xs font-semibold mb-5">
+            <Sparkles size={12} />
+            AI Interview Preparation Platform
           </div>
 
-          <h1 style={{
-            fontSize: '42px', fontWeight: '800', lineHeight: '1.15',
-            color: '#F0EFF8', marginBottom: '16px',
-          }}>
-            Ace your next<br />
-            <span style={{
-              background: 'linear-gradient(135deg, #F0EFF8 0%, #6C63FF 100%)',
-              WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
-            }}>
-              tech interview
-            </span><br />
-            with AI feedback
+          <h1 className="text-4xl font-extrabold tracking-tight text-text-primary leading-[1.15] mb-4">
+            Practice smarter.
+            <br />
+            Walk into every interview{' '}
+            <span className="text-accent">prepared.</span>
           </h1>
 
-          <p style={{
-            color: '#6B6A7D', fontSize: '16px', lineHeight: '1.6',
-            maxWidth: '380px', marginBottom: '36px',
-          }}>
-            Practice with realistic questions tailored to your target company.
-            Get instant, detailed feedback on every answer.
+          <p className="text-text-muted text-[15px] leading-relaxed mb-8">
+            Simulate real technical, behavioral, and system design rounds with structured AI scoring and personalized study roadmaps.
           </p>
 
+          {/* Minimal Product Visual Mockup */}
+          <div className="rounded-2xl border border-border bg-base p-4 mb-8 shadow-card">
+            <div className="flex items-center justify-between pb-3 mb-3 border-b border-border">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full" style={{ background: 'var(--success)' }} />
+                <span className="text-xs font-semibold text-text-primary">
+                  Stripe · System Design Evaluation
+                </span>
+              </div>
+              <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-md border tone-accent">
+                8.4 / 10
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5 mb-3">
+              {[
+                { label: 'Technical', score: '8.5' },
+                { label: 'Clarity', score: '8.5' },
+                { label: 'Depth', score: '8.2' },
+              ].map((item) => (
+                <div key={item.label} className="bg-surface border border-border rounded-xl px-3 py-2">
+                  <p className="text-[11px] text-text-muted">{item.label}</p>
+                  <p className="text-sm font-mono font-bold text-text-primary mt-0.5">{item.score}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2 text-xs border tone-success rounded-xl px-3 py-2">
+              <CheckCircle2 size={14} className="flex-shrink-0" />
+              <span>Strong idempotency key storage & transactional replay handling</span>
+            </div>
+          </div>
+
           {/* Features */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div className="space-y-4">
             {FEATURES.map(({ icon: Icon, title, desc }) => (
-              <div key={title} style={{ display: 'flex', alignItems: 'flex-start', gap: '14px' }}>
-                <div style={{
-                  width: '36px', height: '36px', borderRadius: '9px', flexShrink: 0,
-                  background: 'rgba(108,99,255,0.1)', border: '1px solid rgba(108,99,255,0.2)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                }}>
-                  <Icon size={15} color="#6C63FF" />
+              <div key={title} className="flex items-start gap-3.5">
+                <div className="w-8 h-8 rounded-lg border tone-accent flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <Icon size={15} />
                 </div>
                 <div>
-                  <p style={{ fontSize: '13px', fontWeight: '600', color: '#F0EFF8', marginBottom: '2px' }}>
-                    {title}
-                  </p>
-                  <p style={{ fontSize: '12px', color: '#6B6A7D', lineHeight: '1.5' }}>
-                    {desc}
-                  </p>
+                  <p className="text-sm font-semibold text-text-primary">{title}</p>
+                  <p className="text-xs text-text-muted leading-relaxed mt-0.5">{desc}</p>
                 </div>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Bottom stats */}
-        <div style={{
-          display: 'flex', gap: '32px', paddingTop: '24px',
-          borderTop: '1px solid #1E1E2E', position: 'relative', zIndex: 10,
-        }}>
-          {[['500+', 'Questions'], ['4', 'Score Dimensions'], ['10+', 'Companies']].map(([n, l]) => (
-            <div key={l}>
-              <p style={{ fontSize: '22px', fontWeight: '700', color: '#6C63FF', fontFamily: 'monospace' }}>{n}</p>
-              <p style={{ fontSize: '11px', color: '#6B6A7D', marginTop: '2px' }}>{l}</p>
-            </div>
-          ))}
+        {/* Bottom Meta */}
+        <div className="relative z-10 flex items-center gap-6 pt-6 border-t border-border text-xs text-text-muted">
+          <span className="flex items-center gap-1.5">
+            <Mic size={13} className="text-accent" /> Voice & text interviews
+          </span>
+          <span>•</span>
+          <span>RAG-powered question bank</span>
+          <span>•</span>
+          <span>Real-time analytics</span>
         </div>
       </div>
 
-      {/* ── RIGHT PANEL ── */}
-      <div className="flex-1 flex items-center justify-center px-6 py-12">
-        <div style={{ width: '100%', maxWidth: '400px' }}>
-
-          {/* Mobile logo */}
-          <div className="lg:hidden flex items-center gap-2 mb-8">
-            <div style={{
-              width: '32px', height: '32px', borderRadius: '8px',
-              background: '#6C63FF', display: 'flex', alignItems: 'center',
-              justifyContent: 'center', color: 'white', fontWeight: '700', fontSize: '12px',
-            }}>IF</div>
-            <span style={{ fontWeight: '700', color: '#F0EFF8' }}>
-              Interview<span style={{ color: '#6C63FF' }}>Forge</span>
+      {/* Right Auth Column */}
+      <div className="flex-1 flex flex-col justify-center px-6 py-10 sm:px-12">
+        <div className="w-full max-w-[400px] mx-auto animate-slide-up">
+          {/* Mobile Brand */}
+          <div className="lg:hidden flex items-center gap-2.5 mb-8">
+            <div className="w-8 h-8 rounded-xl bg-accent flex items-center justify-center text-white font-bold text-xs shadow-accent">
+              IF
+            </div>
+            <span className="font-bold text-text-primary">
+              Interview<span className="text-accent">Forge</span>
             </span>
           </div>
 
-          {/* Heading */}
-          <div style={{ marginBottom: '32px' }}>
-            <h2 style={{ fontSize: '28px', fontWeight: '700', color: '#F0EFF8', marginBottom: '8px' }}>
-              Welcome back
-            </h2>
-            <p style={{ color: '#6B6A7D', fontSize: '14px' }}>
-              Sign in to continue your preparation
-            </p>
-          </div>
-
-          {/* Server error */}
-          {serverError && (
-            <div style={{
-              marginBottom: '20px', padding: '12px 16px', borderRadius: '10px',
-              background: 'rgba(255,87,87,0.1)', border: '1px solid rgba(255,87,87,0.2)',
-              color: '#FF5757', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px',
-            }}>
-              ⚠ {serverError}
-            </div>
-          )}
-
-          {/* Form */}
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <Input
-              label="Email address"
-              type="email"
-              placeholder="you@example.com"
-              value={form.email}
-              onChange={handleChange('email')}
-              error={errors.email}
-              autoComplete="email"
-              autoFocus
-            />
-
-            <Input
-              label="Password"
-              type={showPass ? 'text' : 'password'}
-              placeholder="Enter your password"
-              value={form.password}
-              onChange={handleChange('password')}
-              error={errors.password}
-              autoComplete="current-password"
-              rightIcon={
-                <button
-                  type="button"
-                  onClick={() => setShowPass(p => !p)}
-                  style={{ cursor: 'pointer', color: '#6B6A7D', background: 'none', border: 'none' }}
-                >
-                  {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              }
-            />
-
-            <button
-              type="submit"
-              disabled={isLoading || demoLoading}
-              style={{
-                width: '100%', padding: '12px 20px', borderRadius: '10px',
-                background: isLoading ? 'rgba(108,99,255,0.5)' : '#6C63FF',
-                color: 'white', fontWeight: '600', fontSize: '14px',
-                border: 'none', cursor: (isLoading || demoLoading) ? 'not-allowed' : 'pointer',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
-                boxShadow: '0 0 24px rgba(108,99,255,0.25)',
-                transition: 'all 0.2s', marginTop: '4px',
-              }}
-            >
-              {isLoading ? (
-                <>
-                  <div style={{
-                    width: '16px', height: '16px', borderRadius: '50%',
-                    border: '2px solid rgba(255,255,255,0.3)', borderTopColor: 'white',
-                    animation: 'spin 0.8s linear infinite',
-                  }} />
-                  Signing in...
-                </>
-              ) : (
-                <>Sign in <ArrowRight size={16} /></>
-              )}
-            </button>
-          </form>
-
-          {/* Divider */}
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: '12px',
-            margin: '24px 0', color: '#3D3C52', fontSize: '12px',
-          }}>
-            <div style={{ flex: 1, height: '1px', background: '#1E1E2E' }} />
-            OR
-            <div style={{ flex: 1, height: '1px', background: '#1E1E2E' }} />
-          </div>
-
-          {/* One-click Demo / Viewer User */}
-          <button
-            type="button"
-            onClick={handleDemoLogin}
-            disabled={isLoading || demoLoading}
-            style={{
-              width: '100%', padding: '14px 16px', borderRadius: '12px',
-              background: '#161622', border: '1px solid rgba(0,217,163,0.28)',
-              display: 'flex', alignItems: 'center', gap: '12px',
-              cursor: (isLoading || demoLoading) ? 'not-allowed' : 'pointer',
-              textAlign: 'left', transition: 'all 0.2s', marginBottom: '22px',
-              opacity: demoLoading ? 0.75 : 1,
-            }}
-          >
-            <div style={{
-              width: '38px', height: '38px', borderRadius: '10px', flexShrink: 0,
-              background: 'rgba(0,217,163,0.12)', border: '1px solid rgba(0,217,163,0.3)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: '#00D9A3', fontWeight: '700', fontSize: '13px',
-            }}>
-              <UserCheck size={18} />
-            </div>
-
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '14px', fontWeight: '600', color: '#F0EFF8' }}>
-                  {demoLoading ? 'Signing into Demo User...' : 'Continue as Demo User'}
-                </span>
-                <span style={{
-                  fontSize: '10px', fontWeight: '600', padding: '2px 7px', borderRadius: '999px',
-                  background: 'rgba(0,217,163,0.12)', color: '#00D9A3',
-                  border: '1px solid rgba(0,217,163,0.25)',
-                }}>
-                  Viewer Mode
-                </span>
-              </div>
-              <p style={{ fontSize: '12px', color: '#6B6A7D', marginTop: '2px' }}>
-                Instant 1-click access — no account needed
+          <div className="bg-surface border border-border rounded-2xl p-7 shadow-card">
+            <div className="mb-6">
+              <h2 className="text-2xl font-bold tracking-tight text-text-primary">
+                Welcome back
+              </h2>
+              <p className="text-sm text-text-muted mt-1">
+                Sign in to your InterviewForge workspace
               </p>
             </div>
 
-            {demoLoading ? (
-              <div style={{
-                width: '16px', height: '16px', borderRadius: '50%', flexShrink: 0,
-                border: '2px solid rgba(0,217,163,0.3)', borderTopColor: '#00D9A3',
-                animation: 'spin 0.8s linear infinite',
-              }} />
-            ) : (
-              <ArrowRight size={16} color="#00D9A3" style={{ flexShrink: 0 }} />
+            {serverError && (
+              <div className="mb-5 p-3 rounded-xl border tone-danger text-xs flex items-start gap-2">
+                <AlertCircle size={15} className="flex-shrink-0 mt-0.5" />
+                <span>{serverError}</span>
+              </div>
             )}
-          </button>
 
-          <p style={{ textAlign: 'center', fontSize: '14px', color: '#6B6A7D' }}>
-            Don't have an account?{' '}
-            <Link to="/register" style={{
-              color: '#6C63FF', fontWeight: '500', textDecoration: 'none',
-            }}>
-              Create one free →
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <Input
+                label="Email address"
+                type="email"
+                placeholder="you@company.com"
+                value={form.email}
+                onChange={handleChange('email')}
+                error={errors.email}
+                autoComplete="email"
+                autoFocus
+              />
+
+              <Input
+                label="Password"
+                type={showPass ? 'text' : 'password'}
+                placeholder="Enter your password"
+                value={form.password}
+                onChange={handleChange('password')}
+                error={errors.password}
+                autoComplete="current-password"
+                rightIcon={
+                  <button
+                    type="button"
+                    onClick={() => setShowPass((p) => !p)}
+                    className="p-1 text-text-muted hover:text-text-primary transition-colors"
+                    aria-label={showPass ? 'Hide password' : 'Show password'}
+                  >
+                    {showPass ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                }
+              />
+
+              <Button
+                type="submit"
+                className="w-full mt-1"
+                size="lg"
+                isLoading={isLoading}
+                disabled={demoLoading}
+                loadingText="Signing in..."
+                rightIcon={<ArrowRight size={15} />}
+              >
+                Sign in
+              </Button>
+            </form>
+
+            {/* Secondary Demo Access */}
+            <div className="flex items-center gap-3 my-5 text-[11px] font-medium text-text-subtle uppercase tracking-wider">
+              <div className="flex-1 h-px bg-border" />
+              or explore instantly
+              <div className="flex-1 h-px bg-border" />
+            </div>
+
+            <Button
+              type="button"
+              variant="secondary"
+              className="w-full justify-between px-3.5 py-2.5"
+              onClick={handleDemoLogin}
+              isLoading={demoLoading}
+              disabled={isLoading}
+              loadingText="Signing into Demo User..."
+            >
+              <span className="flex items-center gap-2.5">
+                <span className="w-7 h-7 rounded-lg border tone-accent flex items-center justify-center">
+                  <UserCheck size={14} />
+                </span>
+                <span className="text-left">
+                  <span className="block text-xs font-semibold text-text-primary">
+                    Continue as Demo User
+                  </span>
+                  <span className="block text-[11px] font-normal text-text-muted">
+                    Pre-loaded sessions & analytics
+                  </span>
+                </span>
+              </span>
+              <ArrowRight size={14} className="text-text-muted" />
+            </Button>
+          </div>
+
+          <p className="text-center text-sm text-text-muted mt-6">
+            Don&apos;t have an account?{' '}
+            <Link
+              to="/register"
+              className="text-accent hover:text-accent-hover font-semibold transition-colors"
+            >
+              Create free account
             </Link>
           </p>
         </div>
       </div>
-
-      {/* Spin keyframe */}
-      <style>{`
-        @keyframes spin { to { transform: rotate(360deg); } }
-      `}</style>
     </div>
   );
 };

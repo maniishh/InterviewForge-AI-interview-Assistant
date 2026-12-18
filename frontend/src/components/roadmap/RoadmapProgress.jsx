@@ -1,15 +1,18 @@
-import { Target, Calendar, TrendingUp, BookOpen } from 'lucide-react';
+import { Target, Calendar, TrendingUp, BookOpen, Sparkles } from 'lucide-react';
+import Card from '../ui/Card';
+import Badge from '../ui/Badge';
 
-const ProgressRing = ({ pct, size = 100, stroke = 8 }) => {
+const ProgressRing = ({ pct, size = 104, stroke = 8 }) => {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
-  const off = c - (pct / 100) * c;
-  const col = pct >= 70 ? '#00D9A3' : pct >= 40 ? '#6C63FF' : '#FFB547';
+  const safePct = Math.max(0, Math.min(100, Number(pct) || 0));
+  const off = c - (safePct / 100) * c;
+  const col = safePct >= 70 ? 'var(--success)' : safePct >= 40 ? 'var(--accent)' : 'var(--warning)';
 
   return (
-    <div style={{ position: 'relative', width: size, height: size }}>
+    <div className="relative flex-shrink-0" style={{ width: size, height: size }}>
       <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#1E1E2E" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--track-bg)" strokeWidth={stroke} />
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -20,30 +23,12 @@ const ProgressRing = ({ pct, size = 100, stroke = 8 }) => {
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={off}
-          style={{ transition: 'stroke-dashoffset 1s cubic-bezier(0.34,1.56,0.64,1)' }}
+          style={{ transition: 'stroke-dashoffset 0.9s cubic-bezier(0.22,1,0.36,1)' }}
         />
       </svg>
-      <div
-        style={{
-          position: 'absolute',
-          inset: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <span
-          style={{
-            fontSize: '22px',
-            fontWeight: '700',
-            fontFamily: 'monospace',
-            color: col,
-          }}
-        >
-          {pct}%
-        </span>
-        <span style={{ fontSize: '10px', color: '#6B6A7D' }}>done</span>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-xl font-bold font-mono text-text-primary">{safePct}%</span>
+        <span className="text-[10px] font-medium text-text-muted">complete</span>
       </div>
     </div>
   );
@@ -71,125 +56,44 @@ const RoadmapProgress = ({ roadmap }) => {
     (s, p) =>
       s +
       p.weeks.reduce(
-        (ws, w) => ws + (w.dailyTasks?.filter(t => t.completed)?.length || 0),
+        (ws, w) => ws + (w.dailyTasks?.filter((t) => t.completed)?.length || 0),
         0
       ),
     0
   );
 
   return (
-    <div
-      style={{
-        background: '#111118',
-        border: '1px solid #1E1E2E',
-        borderRadius: '20px',
-        padding: '28px 32px',
-        position: 'relative',
-        overflow: 'hidden',
-      }}
-    >
-      <div
-        style={{
-          position: 'absolute',
-          top: '-60px',
-          right: '-60px',
-          width: '200px',
-          height: '200px',
-          borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(108,99,255,0.1) 0%, transparent 70%)',
-          pointerEvents: 'none',
-        }}
-      />
+    <Card className="p-6 sm:p-7">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6">
+        <ProgressRing pct={progressPct} />
 
-      <div
-        style={{
-          display: 'flex',
-          gap: '24px',
-          alignItems: 'flex-start',
-          flexWrap: 'wrap',
-          position: 'relative',
-          zIndex: 1,
-        }}
-      >
-        <ProgressRing pct={progressPct} size={110} stroke={9} />
-
-        <div style={{ flex: 1, minWidth: '240px' }}>
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '3px 10px',
-              borderRadius: '999px',
-              marginBottom: '8px',
-              background: 'rgba(108,99,255,0.1)',
-              border: '1px solid rgba(108,99,255,0.2)',
-              fontSize: '11px',
-              fontWeight: '500',
-              color: '#6C63FF',
-            }}
-          >
-            ✦ AI-Generated Roadmap
+        <div className="flex-1 min-w-0">
+          <div className="mb-2">
+            <Badge variant="accent">
+              <Sparkles size={11} /> AI-Generated Roadmap
+            </Badge>
           </div>
 
-          <h2
-            style={{
-              fontSize: '20px',
-              fontWeight: '700',
-              color: '#F0EFF8',
-              marginBottom: '8px',
-              lineHeight: 1.3,
-            }}
-          >
-            {title}
-          </h2>
+          <h2 className="text-xl font-bold text-text-primary leading-snug">{title}</h2>
+          <p className="text-sm text-text-muted leading-relaxed mt-1.5 max-w-2xl">{summary}</p>
 
-          <p
-            style={{
-              fontSize: '13px',
-              color: '#6B6A7D',
-              lineHeight: 1.6,
-              maxWidth: '520px',
-              marginBottom: '16px',
-            }}
-          >
-            {summary}
-          </p>
-
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-            {[
-              { icon: Target, label: `Target: ${targetScore}/10`, color: '#00D9A3' },
-              { icon: Calendar, label: `${estimatedWeeks} weeks`, color: '#6C63FF' },
-              { icon: BookOpen, label: `${doneTasks}/${totalTasks} tasks`, color: '#FFB547' },
-              {
-                icon: TrendingUp,
-                label: `From ${analyticsSnapshot?.avgOverallScore || 0}/10`,
-                color: '#FF5757',
-              },
-            ].map(({ icon: Icon, label, color }) => (
-              <div
-                key={label}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '5px 12px',
-                  borderRadius: '8px',
-                  background: `${color}10`,
-                  border: `1px solid ${color}25`,
-                  fontSize: '12px',
-                  fontWeight: '500',
-                  color,
-                }}
-              >
-                <Icon size={12} />
-                {label}
-              </div>
-            ))}
+          <div className="flex flex-wrap gap-2 mt-4">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border tone-success text-xs font-medium">
+              <Target size={13} /> Target: {targetScore}/10
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border tone-accent text-xs font-medium">
+              <Calendar size={13} /> {estimatedWeeks} weeks
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border tone-warning text-xs font-medium">
+              <BookOpen size={13} /> {doneTasks}/{totalTasks} tasks done
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border tone-default text-xs font-medium">
+              <TrendingUp size={13} /> Baseline {analyticsSnapshot?.avgOverallScore || 0}/10
+            </span>
           </div>
         </div>
       </div>
-    </div>
+    </Card>
   );
 };
 

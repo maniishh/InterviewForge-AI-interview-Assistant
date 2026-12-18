@@ -1,111 +1,44 @@
-// src/pages/History.jsx
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Clock, Building2, Trophy, ChevronRight,
-  BarChart3, Calendar, Zap, Search
+  Clock,
+  Trophy,
+  BarChart3,
+  Zap,
+  Search,
+  Calendar,
+  ArrowUpDown,
+  ChevronRight,
+  Sparkles,
 } from 'lucide-react';
 import api from '../api/axiosInstance';
 import Card from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
-import Spinner from '../components/ui/Spinner';
-import ScoreRing from '../components/ui/ScoreRing';
+import Skeleton from '../components/ui/Skeleton';
 
-const StatCard = ({ icon: Icon, label, value, sub, color = '#6C63FF' }) => (
-  <Card className="p-5">
-    <div className="flex items-start justify-between">
-      <div>
-        <p className="text-xs text-text-muted mb-1">{label}</p>
-        <p className="text-3xl font-bold font-mono" style={{ color }}>{value}</p>
-        {sub && <p className="text-xs text-text-muted mt-1">{sub}</p>}
-      </div>
-      <div className="w-9 h-9 rounded-lg flex items-center justify-center"
-           style={{ background: `${color}15` }}>
-        <Icon size={16} style={{ color }} />
-      </div>
+const StatCard = ({ icon: Icon, label, value, sub, iconClass }) => (
+  <Card className="p-5 flex items-start justify-between gap-3">
+    <div>
+      <p className="text-xs font-medium text-text-muted">{label}</p>
+      <p className="text-2xl font-bold font-mono text-text-primary mt-1">{value}</p>
+      {sub && <p className="text-xs text-text-muted mt-0.5">{sub}</p>}
+    </div>
+    <div className={`w-9 h-9 rounded-xl border flex items-center justify-center flex-shrink-0 ${iconClass}`}>
+      <Icon size={17} />
     </div>
   </Card>
 );
 
-const SessionCard = ({ session, onClick }) => {
-  const score = session.overallScore;
-  const color = score >= 7 ? '#00D9A3' : score >= 5 ? '#6C63FF' : '#FF5757';
-  const date  = new Date(session.completedAt || session.createdAt);
-
-  return (
-    <Card
-      className="p-5 cursor-pointer hover:border-accent/30
-                 transition-all duration-200 group"
-      onClick={onClick}
-    >
-      <div className="flex items-center gap-4">
-
-        {/* Score ring */}
-        <div className="flex-shrink-0">
-          <ScoreRing score={score || 0} size={64} strokeWidth={5} showLabel={false} animate={false} />
-        </div>
-
-        {/* Info */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="font-semibold text-text-primary truncate">
-              {session.company}
-            </span>
-            <Badge variant={
-              session.difficulty === 'hard'   ? 'warning' :
-              session.difficulty === 'medium' ? 'accent'  : 'success'
-            }>
-              {session.difficulty}
-            </Badge>
-          </div>
-
-          <p className="text-sm text-text-muted truncate">{session.jobRole}</p>
-
-          <div className="flex items-center gap-4 mt-2 text-xs text-text-muted">
-            <span className="flex items-center gap-1">
-              <Calendar size={11} />
-              {date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
-            </span>
-            <span className="flex items-center gap-1">
-              <Zap size={11} />
-              {session.questions?.length || 0} questions
-            </span>
-          </div>
-        </div>
-
-        {/* Dimension scores */}
-        <div className="hidden sm:flex items-center gap-3 flex-shrink-0">
-          {[
-            { label: 'Tech', val: session.avgTechnicalScore },
-            { label: 'Comm', val: session.avgCommunicationScore },
-            { label: 'Depth', val: session.avgDepthScore },
-          ].map(({ label, val }) => val != null && (
-            <div key={label} className="text-center">
-              <p className="text-xs font-mono font-bold" style={{ color }}>
-                {val?.toFixed(1)}
-              </p>
-              <p className="text-xs text-text-muted">{label}</p>
-            </div>
-          ))}
-        </div>
-
-        <ChevronRight size={16}
-          className="text-text-subtle group-hover:text-accent
-                     transition-colors duration-200 flex-shrink-0" />
-      </div>
-    </Card>
-  );
-};
-
 const History = () => {
   const navigate = useNavigate();
 
-  const [sessions,   setSessions]   = useState([]);
-  const [isLoading,  setIsLoading]  = useState(true);
-  const [error,      setError]      = useState('');
-  const [search,     setSearch]     = useState('');
-  const [filter,     setFilter]     = useState('all');
+  const [sessions, setSessions] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('newest');
 
   useEffect(() => {
     const fetchHistory = async () => {
@@ -122,131 +55,295 @@ const History = () => {
     fetchHistory();
   }, []);
 
-  const filtered = sessions.filter(s => {
-    const matchSearch =
-      s.company.toLowerCase().includes(search.toLowerCase()) ||
-      s.jobRole.toLowerCase().includes(search.toLowerCase());
-    const matchFilter = filter === 'all' || s.difficulty === filter;
-    return matchSearch && matchFilter;
-  });
+  const filtered = useMemo(() => {
+    const list = sessions.filter((s) => {
+      const matchSearch =
+        s.company.toLowerCase().includes(search.toLowerCase()) ||
+        s.jobRole.toLowerCase().includes(search.toLowerCase());
+      const matchFilter = filter === 'all' || s.difficulty === filter;
+      return matchSearch && matchFilter;
+    });
 
-  /* Stats */
+    return [...list].sort((a, b) => {
+      if (sortBy === 'highest') return (b.overallScore || 0) - (a.overallScore || 0);
+      if (sortBy === 'lowest') return (a.overallScore || 0) - (b.overallScore || 0);
+      const da = new Date(a.completedAt || a.createdAt).getTime();
+      const db = new Date(b.completedAt || b.createdAt).getTime();
+      return sortBy === 'oldest' ? da - db : db - da;
+    });
+  }, [sessions, search, filter, sortBy]);
+
   const totalSessions = sessions.length;
   const avgScore = sessions.length
     ? (sessions.reduce((s, x) => s + (x.overallScore || 0), 0) / sessions.length).toFixed(1)
     : '—';
   const bestScore = sessions.length
-    ? Math.max(...sessions.map(s => s.overallScore || 0)).toFixed(1)
+    ? Math.max(...sessions.map((s) => s.overallScore || 0)).toFixed(1)
     : '—';
 
+  const openSession = (session) => {
+    navigate('/feedback', {
+      state: {
+        result: {
+          session,
+          overallScore: session.overallScore,
+          avgTechnicalScore: session.avgTechnicalScore,
+          avgCommunicationScore: session.avgCommunicationScore,
+          avgDepthScore: session.avgDepthScore,
+          performance: session.performance,
+          durationMinutes: session.durationMinutes ?? session.storedDurationMinutes,
+          totalQuestions: session.questions?.length,
+          answeredQuestions: session.answers?.length,
+        },
+      },
+    });
+  };
+
   return (
-    <div className="min-h-screen bg-base pb-16">
-      <div className="max-w-4xl mx-auto px-4 pt-8 animate-slide-up">
-
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-text-primary">Interview History</h1>
-          <p className="text-text-muted mt-1">Track your progress over time</p>
+    <div className="space-y-6 page-enter">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-text-primary">
+            Interview History
+          </h1>
+          <p className="text-sm text-text-muted mt-0.5">
+            Review past mock interviews, scores, and detailed AI feedback
+          </p>
         </div>
 
-        {/* Stats */}
-        <div className="grid grid-cols-3 gap-4 mb-8">
-          <StatCard icon={BarChart3} label="Total Sessions" value={totalSessions}
-                    sub="completed interviews" color="#6C63FF" />
-          <StatCard icon={Trophy}   label="Average Score"  value={avgScore}
-                    sub="across all sessions"  color="#00D9A3" />
-          <StatCard icon={Zap}      label="Best Score"     value={bestScore}
-                    sub="personal best"         color="#FFB547" />
+        <Button onClick={() => navigate('/setup')} leftIcon={<Sparkles size={15} />}>
+          New Interview
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <StatCard
+          icon={BarChart3}
+          label="Total Sessions"
+          value={totalSessions}
+          sub="Completed interviews"
+          iconClass="tone-accent"
+        />
+        <StatCard
+          icon={Trophy}
+          label="Average Score"
+          value={avgScore === '—' ? '—' : `${avgScore}/10`}
+          sub="Across all sessions"
+          iconClass="tone-success"
+        />
+        <StatCard
+          icon={Zap}
+          label="Personal Best"
+          value={bestScore === '—' ? '—' : `${bestScore}/10`}
+          sub="Highest overall score"
+          iconClass="tone-warning"
+        />
+      </div>
+
+      <Card className="p-3.5 flex flex-col md:flex-row items-stretch md:items-center gap-3">
+        <div className="relative flex-1">
+          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-subtle" />
+          <input
+            className="input-base pl-10"
+            placeholder="Search by company or job role..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
         </div>
 
-        {/* Search + filter */}
-        <div className="flex items-center gap-3 mb-6">
-          <div className="relative flex-1">
-            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted" />
-            <input
-              className="input-base pl-10"
-              placeholder="Search by company or role..."
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-            />
-          </div>
-          <div className="flex gap-2">
-            {['all', 'easy', 'medium', 'hard'].map(f => (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex bg-base border border-border rounded-xl p-1 gap-1">
+            {['all', 'easy', 'medium', 'hard'].map((f) => (
               <button
                 key={f}
+                type="button"
                 onClick={() => setFilter(f)}
-                className={`px-3 py-2 rounded-lg text-xs font-medium border
-                            capitalize transition-all duration-200
-                            ${filter === f
-                              ? 'bg-accent/10 border-accent text-accent'
-                              : 'border-border text-text-muted hover:border-accent/40'
-                            }`}
+                className={`px-3 py-1 rounded-lg text-xs font-medium capitalize transition-all ${
+                  filter === f
+                    ? 'bg-surface text-accent shadow-sm font-semibold'
+                    : 'text-text-muted hover:text-text-primary'
+                }`}
               >
                 {f}
               </button>
             ))}
           </div>
-        </div>
 
-        {/* Session list */}
-        {isLoading ? (
-          <div className="flex flex-col items-center justify-center py-20 gap-4">
-            <Spinner size="lg" />
-            <p className="text-text-muted text-sm">Loading your sessions...</p>
+          <div className="relative flex items-center">
+            <ArrowUpDown size={13} className="absolute left-3 text-text-muted pointer-events-none" />
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              aria-label="Sort interviews"
+              className="bg-surface border border-border rounded-xl pl-8 pr-3 py-2 text-xs font-medium text-text-primary outline-none focus:border-accent"
+            >
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="highest">Highest score</option>
+              <option value="lowest">Lowest score</option>
+            </select>
           </div>
-        ) : error ? (
-          <Card className="p-8 text-center">
-            <p className="text-danger mb-4">⚠ {error}</p>
-            <Button onClick={() => window.location.reload()} variant="secondary">
-              Try again
+        </div>
+      </Card>
+
+      {isLoading ? (
+        <div className="space-y-3">
+          {[...Array(4)].map((_, i) => (
+            <Skeleton key={i} className="h-20" />
+          ))}
+        </div>
+      ) : error ? (
+        <Card className="p-8 text-center border tone-danger">
+          <p className="text-sm mb-3">{error}</p>
+          <Button onClick={() => window.location.reload()} variant="secondary" size="sm">
+            Try again
+          </Button>
+        </Card>
+      ) : filtered.length === 0 ? (
+        <Card className="p-12 text-center">
+          <div className="w-12 h-12 rounded-2xl border tone-accent flex items-center justify-center mx-auto mb-4">
+            <Clock size={20} />
+          </div>
+          <h3 className="text-base font-semibold text-text-primary mb-1">
+            {sessions.length === 0 ? 'No interviews completed yet' : 'No matching interviews'}
+          </h3>
+          <p className="text-sm text-text-muted mb-6">
+            {sessions.length === 0
+              ? 'Complete your first mock interview to start building your performance history.'
+              : 'Try adjusting your search query or difficulty filter.'}
+          </p>
+          {sessions.length === 0 && (
+            <Button onClick={() => navigate('/setup')} leftIcon={<Sparkles size={15} />}>
+              Start Your First Interview
             </Button>
-          </Card>
-        ) : filtered.length === 0 ? (
-          <Card className="p-12 text-center">
-            <div className="w-12 h-12 rounded-2xl bg-accent/10 border border-accent/20
-                            flex items-center justify-center mx-auto mb-4">
-              <Clock size={20} className="text-accent" />
-            </div>
-            <h3 className="font-semibold text-text-primary mb-2">
-              {sessions.length === 0 ? 'No interviews yet' : 'No results found'}
-            </h3>
-            <p className="text-text-muted text-sm mb-6">
-              {sessions.length === 0
-                ? 'Complete your first mock interview to see it here'
-                : 'Try adjusting your search or filter'}
-            </p>
-            {sessions.length === 0 && (
-              <Button onClick={() => navigate('/setup')}>
-                Start your first interview
-              </Button>
-            )}
-          </Card>
-        ) : (
-          <div className="space-y-3">
-            {filtered.map(session => (
-              <SessionCard
-                key={session._id || session.id}
-                session={session}
-                onClick={() => navigate('/feedback', {
-                  state: {
-                    result: {
-                      session,
-                      overallScore:          session.overallScore,
-                      avgTechnicalScore:     session.avgTechnicalScore,
-                      avgCommunicationScore: session.avgCommunicationScore,
-                      avgDepthScore:         session.avgDepthScore,
-                      performance:           session.performance,
-                      durationMinutes:       session.durationMinutes,
-                      totalQuestions:        session.questions?.length,
-                      answeredQuestions:     session.answers?.length,
-                    }
-                  }
+          )}
+        </Card>
+      ) : (
+        <Card className="overflow-hidden">
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-border bg-base/70 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                  <th className="py-3 px-5">Company & Role</th>
+                  <th className="py-3 px-4">Date</th>
+                  <th className="py-3 px-4">Difficulty</th>
+                  <th className="py-3 px-4">Questions</th>
+                  <th className="py-3 px-4">Score</th>
+                  <th className="py-3 px-5 text-right">Details</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {filtered.map((session) => {
+                  const score = session.overallScore || 0;
+                  const scoreCls =
+                    score >= 7 ? 'tone-success' : score >= 5 ? 'tone-accent' : 'tone-danger';
+                  const dateStr = new Date(
+                    session.completedAt || session.createdAt
+                  ).toLocaleDateString('en-US', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  });
+
+                  return (
+                    <tr
+                      key={session._id || session.id}
+                      onClick={() => openSession(session)}
+                      className="hover:bg-elevated/60 cursor-pointer transition-colors group"
+                    >
+                      <td className="py-4 px-5">
+                        <p className="text-sm font-semibold text-text-primary">{session.company}</p>
+                        <p className="text-xs text-text-muted">{session.jobRole}</p>
+                      </td>
+                      <td className="py-4 px-4 text-xs text-text-muted whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Calendar size={12} /> {dateStr}
+                        </span>
+                      </td>
+                      <td className="py-4 px-4">
+                        <Badge
+                          variant={
+                            session.difficulty === 'hard'
+                              ? 'warning'
+                              : session.difficulty === 'medium'
+                              ? 'accent'
+                              : 'success'
+                          }
+                        >
+                          {session.difficulty}
+                        </Badge>
+                      </td>
+                      <td className="py-4 px-4 text-xs font-mono text-text-muted">
+                        {session.questions?.length || 0}
+                      </td>
+                      <td className="py-4 px-4">
+                        <span className={`px-2.5 py-1 rounded-lg border text-xs font-mono font-bold ${scoreCls}`}>
+                          {score.toFixed(1)}/10
+                        </span>
+                      </td>
+                      <td className="py-4 px-5 text-right">
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent group-hover:translate-x-0.5 transition-transform">
+                          View details <ChevronRight size={14} />
+                        </span>
+                      </td>
+                    </tr>
+                  );
                 })}
-              />
-            ))}
+              </tbody>
+            </table>
           </div>
-        )}
-      </div>
+
+          <div className="md:hidden divide-y divide-border">
+            {filtered.map((session) => {
+              const score = session.overallScore || 0;
+              const dateStr = new Date(
+                session.completedAt || session.createdAt
+              ).toLocaleDateString('en-US', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+              });
+
+              return (
+                <button
+                  key={session._id || session.id}
+                  type="button"
+                  onClick={() => openSession(session)}
+                  className="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-elevated/60 transition-colors"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-text-primary truncate">
+                        {session.company}
+                      </span>
+                      <Badge
+                        variant={
+                          session.difficulty === 'hard'
+                            ? 'warning'
+                            : session.difficulty === 'medium'
+                            ? 'accent'
+                            : 'success'
+                        }
+                      >
+                        {session.difficulty}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-text-muted mt-0.5 truncate">{session.jobRole}</p>
+                    <p className="text-[11px] text-text-subtle mt-1">{dateStr}</p>
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <span className="font-mono font-bold text-sm text-accent">
+                      {score.toFixed(1)}
+                    </span>
+                    <ChevronRight size={15} className="text-text-subtle" />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </Card>
+      )}
     </div>
   );
 };

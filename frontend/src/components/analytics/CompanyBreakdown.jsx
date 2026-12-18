@@ -1,85 +1,56 @@
- import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from 'recharts';
-
-const COLORS = ['#6C63FF', '#00D9A3', '#FFB547', '#FF5757', '#7B73FF', '#00A87E'];
+import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
+import useTheme from '../../hooks/useTheme';
+import Card from '../ui/Card';
 
 const CustomTooltip = ({ active, payload }) => {
   if (!active || !payload?.length) return null;
   const d = payload[0].payload;
 
   return (
-    <div style={{
-      background: '#1A1A24',
-      border: '1px solid #1E1E2E',
-      borderRadius: '10px',
-      padding: '10px 14px',
-    }}>
-      <p style={{
-        fontSize: '13px',
-        fontWeight: '600',
-        color: '#F0EFF8',
-        marginBottom: '4px'
-      }}>
-        {d.company}
-      </p>
-      <p style={{ fontSize: '12px', color: '#6B6A7D' }}>
+    <div className="bg-surface border border-border rounded-xl px-3 py-2 shadow-card-lg text-xs">
+      <p className="font-semibold text-text-primary">{d.company}</p>
+      <p className="text-text-muted">
         {d.sessions} session{d.sessions !== 1 ? 's' : ''}
       </p>
-      <p style={{
-        fontSize: '12px',
-        color: '#00D9A3',
-        fontFamily: 'monospace'
-      }}>
-        Avg: {d.avgScore}/10
-      </p>
+      {d.avgScore > 0 && (
+        <p className="font-mono font-semibold mt-0.5" style={{ color: 'var(--success-text)' }}>
+          Avg: {d.avgScore}/10
+        </p>
+      )}
     </div>
   );
 };
 
 const CompanyBreakdown = ({ companies }) => {
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === 'dark';
+  const colors = isDark
+    ? ['#6C63FF', '#00D9A3', '#FFB547', '#60A5FA', '#EC4899', '#A78BFA']
+    : ['#635BFF', '#10B981', '#F59E0B', '#3B82F6', '#EC4899', '#8B5CF6'];
+
   if (!companies?.length) {
     return (
-      <div style={{
-        background: '#111118',
-        border: '1px solid #1E1E2E',
-        borderRadius: '16px',
-        padding: '40px',
-        textAlign: 'center',
-      }}>
-        <p style={{ color: '#6B6A7D', fontSize: '14px' }}>
-          Interview at multiple companies to see the breakdown
+      <Card className="p-8 text-center">
+        <p className="text-sm text-text-muted">
+          Practice across companies to view company-wise breakdown.
         </p>
-      </div>
+      </Card>
     );
   }
 
   const top6 = companies.slice(0, 6);
   const others = companies.slice(6);
-
   const chartData = others.length
     ? [...top6, { company: 'Others', sessions: others.reduce((s, c) => s + c.sessions, 0), avgScore: 0 }]
     : top6;
 
   return (
-    <div style={{
-      background: '#111118',
-      border: '1px solid #1E1E2E',
-      borderRadius: '16px',
-      padding: '24px',
-    }}>
-      <h3 style={{
-        fontSize: '16px',
-        fontWeight: '700',
-        color: '#F0EFF8',
-        marginBottom: '4px'
-      }}>
-        By Company
-      </h3>
-      <p style={{ fontSize: '12px', color: '#6B6A7D', marginBottom: '20px' }}>
-        Interview distribution
-      </p>
+    <Card className="p-6">
+      <h3 className="text-base font-semibold text-text-primary">By Company</h3>
+      <p className="text-xs text-text-muted mb-5">Session count & average score per company</p>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-        <div style={{ width: '140px', height: '140px', flexShrink: 0 }}>
+      <div className="flex flex-col sm:flex-row items-center gap-6">
+        <div className="w-36 h-36 flex-shrink-0">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie
@@ -89,12 +60,12 @@ const CompanyBreakdown = ({ companies }) => {
                 cx="50%"
                 cy="50%"
                 innerRadius={42}
-                outerRadius={65}
+                outerRadius={64}
                 paddingAngle={3}
                 strokeWidth={0}
               >
                 {chartData.map((_, i) => (
-                  <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                  <Cell key={i} fill={colors[i % colors.length]} />
                 ))}
               </Pie>
               <Tooltip content={<CustomTooltip />} />
@@ -102,46 +73,23 @@ const CompanyBreakdown = ({ companies }) => {
           </ResponsiveContainer>
         </div>
 
-        <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="flex-1 w-full divide-y divide-border">
           {chartData.map((c, i) => (
-            <div
-              key={c.company}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '6px 0',
-                borderBottom: i < chartData.length - 1 ? '1px solid #1E1E2E' : 'none',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                <div style={{
-                  width: '8px',
-                  height: '8px',
-                  borderRadius: '50%',
-                  flexShrink: 0,
-                  background: COLORS[i % COLORS.length],
-                }} />
-                <span style={{
-                  fontSize: '13px',
-                  color: '#F0EFF8',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis'
-                }}>
-                  {c.company}
-                </span>
+            <div key={c.company} className="flex items-center justify-between py-2 first:pt-0 last:pb-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <span
+                  className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                  style={{ background: colors[i % colors.length] }}
+                />
+                <span className="text-sm font-medium text-text-primary truncate">{c.company}</span>
               </div>
-              <div style={{ display: 'flex', gap: '12px', flexShrink: 0, marginLeft: '8px' }}>
-                <span style={{ fontSize: '12px', color: '#6B6A7D' }}>
-                  {c.sessions}×
-                </span>
+              <div className="flex items-center gap-3 flex-shrink-0 ml-2">
+                <span className="text-xs text-text-muted">{c.sessions}×</span>
                 {c.avgScore > 0 && (
-                  <span style={{
-                    fontSize: '12px',
-                    fontFamily: 'monospace',
-                    color: COLORS[i % COLORS.length]
-                  }}>
+                  <span
+                    className="text-xs font-mono font-semibold"
+                    style={{ color: colors[i % colors.length] }}
+                  >
                     {c.avgScore}
                   </span>
                 )}
@@ -150,7 +98,7 @@ const CompanyBreakdown = ({ companies }) => {
           ))}
         </div>
       </div>
-    </div>
+    </Card>
   );
 };
 

@@ -1,18 +1,12 @@
- 
 const VoiceBrowserWarning = () => {
   const isChrome = /Chrome/.test(navigator.userAgent) && !/Edg/.test(navigator.userAgent);
-  const isEdge   = /Edg/.test(navigator.userAgent);
+  const isEdge = /Edg/.test(navigator.userAgent);
 
   if (isChrome || isEdge) return null;
 
   return (
-    <div style={{
-      padding: '10px 16px', borderRadius: '10px', marginBottom: '12px',
-      background: 'rgba(255,181,71,0.08)', border: '1px solid rgba(255,181,71,0.2)',
-      fontSize: '12px', color: '#FFB547', lineHeight: 1.5,
-    }}>
-      <strong>Voice mode works best in Chrome or Edge.</strong>{' '}
-      Your browser has limited speech recognition support — use text mode for best results.
+    <div className="px-3.5 py-2.5 rounded-xl mb-3 border tone-warning text-xs leading-relaxed">
+      <strong>Voice mode works best in Chrome or Edge.</strong> Your browser has limited speech recognition support — use text mode for best results.
     </div>
   );
 };

@@ -7,132 +7,78 @@ import {
   Clock,
   ExternalLink,
   Zap,
+  Trophy,
+  Target,
 } from 'lucide-react';
+import Card from '../ui/Card';
+import Badge from '../ui/Badge';
 
-const CATEGORY_STYLE = {
-  technical: { color: '#6C63FF', bg: 'rgba(108,99,255,0.1)', label: 'Technical' },
-  behavioral: { color: '#FFB547', bg: 'rgba(255,181,71,0.1)', label: 'Behavioral' },
-  'system-design': { color: '#00D9A3', bg: 'rgba(0,217,163,0.1)', label: 'System Design' },
-  practice: { color: '#00A87E', bg: 'rgba(0,168,126,0.1)', label: 'Practice' },
+const CATEGORY_VARIANT = {
+  technical: { variant: 'technical', label: 'Technical' },
+  behavioral: { variant: 'behavioral', label: 'Behavioral' },
+  'system-design': { variant: 'system-design', label: 'System Design' },
+  practice: { variant: 'default', label: 'Practice' },
 };
 
-const DIFFICULTY_STYLE = {
-  easy: { color: '#00D9A3', label: 'Easy' },
-  medium: { color: '#FFB547', label: 'Medium' },
-  hard: { color: '#FF5757', label: 'Hard' },
+const DIFFICULTY_DOT = {
+  easy: { color: 'var(--success)', label: 'Easy' },
+  medium: { color: 'var(--warning)', label: 'Medium' },
+  hard: { color: 'var(--danger)', label: 'Hard' },
 };
 
 const TaskRow = ({ task, onComplete, roadmapId, week }) => {
-  const cat = CATEGORY_STYLE[task.category] || CATEGORY_STYLE.practice;
-  const diff = DIFFICULTY_STYLE[task.difficulty] || DIFFICULTY_STYLE.medium;
+  const cat = CATEGORY_VARIANT[task.category] || CATEGORY_VARIANT.practice;
+  const diff = DIFFICULTY_DOT[task.difficulty] || DIFFICULTY_DOT.medium;
 
   return (
     <div
-      style={{
-        display: 'flex',
-        alignItems: 'flex-start',
-        gap: '12px',
-        padding: '12px 0',
-        borderBottom: '1px solid #1E1E2E',
-        opacity: task.completed ? 0.6 : 1,
-        transition: 'opacity 0.2s',
-      }}
+      className={`flex items-start gap-3 py-3.5 border-b border-border last:border-b-0 transition-opacity ${
+        task.completed ? 'opacity-60' : ''
+      }`}
     >
       <button
+        type="button"
         onClick={() => !task.completed && onComplete(roadmapId, week, task.day)}
-        style={{
-          background: 'none',
-          border: 'none',
-          cursor: task.completed ? 'default' : 'pointer',
-          padding: '2px',
-          flexShrink: 0,
-          marginTop: '1px',
-          color: task.completed ? '#00D9A3' : '#3D3C52',
-          transition: 'color 0.2s',
-        }}
+        className={`mt-0.5 flex-shrink-0 transition-colors ${
+          task.completed
+            ? 'cursor-default'
+            : 'text-text-subtle hover:text-accent cursor-pointer'
+        }`}
+        style={task.completed ? { color: 'var(--success)' } : undefined}
+        aria-label={task.completed ? `${task.day} completed` : `Mark ${task.day} task complete`}
       >
-        {task.completed ? <CheckCircle2 size={18} /> : <Circle size={18} />}
+        {task.completed ? <CheckCircle2 size={19} /> : <Circle size={19} />}
       </button>
 
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            flexWrap: 'wrap',
-            marginBottom: '4px',
-          }}
-        >
-          <span
-            style={{
-              fontSize: '11px',
-              fontWeight: '600',
-              color: '#6B6A7D',
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
-            }}
-          >
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2 flex-wrap mb-1">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
             {task.day}
           </span>
-
-          <span
-            style={{
-              fontSize: '10px',
-              fontWeight: '500',
-              padding: '1px 7px',
-              borderRadius: '999px',
-              background: cat.bg,
-              color: cat.color,
-            }}
-          >
-            {cat.label}
-          </span>
-
-          <span style={{ fontSize: '10px', color: diff.color, fontWeight: '600' }}>
+          <Badge variant={cat.variant}>{cat.label}</Badge>
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold" style={{ color: diff.color }}>
             ● {diff.label}
           </span>
         </div>
 
         <p
-          style={{
-            fontSize: '13px',
-            color: task.completed ? '#6B6A7D' : '#F0EFF8',
-            textDecoration: task.completed ? 'line-through' : 'none',
-            lineHeight: 1.4,
-            marginBottom: '4px',
-          }}
+          className={`text-sm leading-snug ${
+            task.completed ? 'line-through text-text-muted' : 'text-text-primary font-medium'
+          }`}
         >
           {task.task}
         </p>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <span
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-              fontSize: '11px',
-              color: '#6B6A7D',
-            }}
-          >
-            <Clock size={10} />
+        <div className="flex items-center gap-4 flex-wrap mt-1.5 text-xs text-text-muted">
+          <span className="inline-flex items-center gap-1">
+            <Clock size={11} />
             {task.duration}
           </span>
-
           {task.resource && (
-            <span
-              style={{
-                fontSize: '11px',
-                color: '#6C63FF',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '3px',
-              }}
-            >
-              <ExternalLink size={10} />
-              {task.resource.length > 50
-                ? task.resource.substring(0, 50) + '...'
+            <span className="inline-flex items-center gap-1 text-accent">
+              <ExternalLink size={11} />
+              {task.resource.length > 60
+                ? `${task.resource.substring(0, 60)}...`
                 : task.resource}
             </span>
           )}
@@ -145,174 +91,120 @@ const TaskRow = ({ task, onComplete, roadmapId, week }) => {
 const WeekCard = ({ week, isCurrentWeek, onTaskComplete, roadmapId }) => {
   const [open, setOpen] = useState(isCurrentWeek);
 
-  const completedTasks = week.dailyTasks?.filter(t => t.completed)?.length || 0;
+  const completedTasks = week.dailyTasks?.filter((t) => t.completed)?.length || 0;
   const totalTasks = week.dailyTasks?.length || 0;
   const weekPct = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
-  const isComplete = weekPct === 100;
+  const isComplete = totalTasks > 0 && weekPct === 100;
 
   return (
-    <div
-      style={{
-        background: '#111118',
-        border: `1px solid ${
-          isCurrentWeek
-            ? 'rgba(108,99,255,0.4)'
-            : isComplete
-            ? 'rgba(0,217,163,0.3)'
-            : '#1E1E2E'
-        }`,
-        borderRadius: '14px',
-        overflow: 'hidden',
-        transition: 'border-color 0.2s',
-      }}
+    <Card
+      className="overflow-hidden transition-colors"
+      style={
+        isCurrentWeek
+          ? { borderColor: 'var(--accent-border)' }
+          : isComplete
+          ? { borderColor: 'var(--success-border)' }
+          : undefined
+      }
     >
       <button
-        onClick={() => setOpen(p => !p)}
-        style={{
-          width: '100%',
-          background: 'none',
-          border: 'none',
-          padding: '16px 20px',
-          cursor: 'pointer',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '12px',
-          textAlign: 'left',
-        }}
+        type="button"
+        onClick={() => setOpen((p) => !p)}
+        className="w-full px-5 py-4 flex items-center gap-3.5 text-left hover:bg-elevated/60 transition-colors"
       >
         <div
-          style={{
-            width: '36px',
-            height: '36px',
-            borderRadius: '10px',
-            flexShrink: 0,
-            background: isCurrentWeek
-              ? 'rgba(108,99,255,0.15)'
+          className={`w-9 h-9 rounded-xl flex items-center justify-center font-mono font-bold text-xs flex-shrink-0 border ${
+            isCurrentWeek
+              ? 'tone-accent'
               : isComplete
-              ? 'rgba(0,217,163,0.15)'
-              : '#1A1A24',
-            border: `1px solid ${
-              isCurrentWeek
-                ? 'rgba(108,99,255,0.3)'
-                : isComplete
-                ? 'rgba(0,217,163,0.3)'
-                : '#1E1E2E'
-            }`,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '12px',
-            fontWeight: '700',
-            fontFamily: 'monospace',
-            color: isCurrentWeek ? '#6C63FF' : isComplete ? '#00D9A3' : '#6B6A7D',
-          }}
+              ? 'tone-success'
+              : 'tone-default'
+          }`}
         >
           W{week.week}
         </div>
 
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '14px', fontWeight: '600', color: '#F0EFF8' }}>
-              {week.theme}
-            </span>
-
-            {isCurrentWeek && (
-              <span
-                style={{
-                  fontSize: '10px',
-                  padding: '2px 8px',
-                  borderRadius: '999px',
-                  background: 'rgba(108,99,255,0.15)',
-                  border: '1px solid rgba(108,99,255,0.3)',
-                  color: '#6C63FF',
-                  fontWeight: '600',
-                }}
-              >
-                Current
-              </span>
-            )}
-
-            {isComplete && <CheckCircle2 size={14} color="#00D9A3" />}
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-sm font-semibold text-text-primary">{week.theme}</span>
+            {isCurrentWeek && <Badge variant="accent">Current</Badge>}
+            {isComplete && <Badge variant="success">Completed</Badge>}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '4px' }}>
-            <div
-              style={{
-                flex: 1,
-                height: '3px',
-                background: '#1E1E2E',
-                borderRadius: '2px',
-                overflow: 'hidden',
-                maxWidth: '120px',
-              }}
-            >
+          <div className="flex items-center gap-2.5 mt-1.5">
+            <div className="h-1.5 w-28 rounded-full overflow-hidden" style={{ background: 'var(--track-bg)' }}>
               <div
+                className="h-full rounded-full transition-all duration-500"
                 style={{
-                  height: '100%',
-                  borderRadius: '2px',
                   width: `${weekPct}%`,
-                  background: isComplete ? '#00D9A3' : '#6C63FF',
-                  transition: 'width 0.5s ease',
+                  background: isComplete ? 'var(--success)' : 'var(--accent)',
                 }}
               />
             </div>
-
-            <span style={{ fontSize: '11px', color: '#6B6A7D', fontFamily: 'monospace' }}>
-              {completedTasks}/{totalTasks}
+            <span className="text-[11px] font-mono text-text-muted">
+              {completedTasks}/{totalTasks} tasks
             </span>
           </div>
         </div>
 
-        {open ? <ChevronUp size={16} color="#6B6A7D" /> : <ChevronDown size={16} color="#6B6A7D" />}
+        {open ? (
+          <ChevronUp size={16} className="text-text-muted flex-shrink-0" />
+        ) : (
+          <ChevronDown size={16} className="text-text-muted flex-shrink-0" />
+        )}
       </button>
 
       {open && (
-        <div style={{ padding: '0 20px 20px', borderTop: '1px solid #1E1E2E' }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: '8px',
-              padding: '12px',
-              margin: '16px 0 4px',
-              background: 'rgba(108,99,255,0.05)',
-              borderRadius: '10px',
-              border: '1px solid rgba(108,99,255,0.1)',
-            }}
-          >
-            <Zap size={14} color="#6C63FF" style={{ flexShrink: 0, marginTop: '1px' }} />
-            <div>
-              <p style={{ fontSize: '11px', color: '#6C63FF', fontWeight: '600', marginBottom: '2px' }}>
-                Week Goal
-              </p>
-              <p style={{ fontSize: '12px', color: '#F0EFF8', lineHeight: 1.4 }}>{week.goal}</p>
-            </div>
-          </div>
-
-          {(week.dailyTasks || []).map(task => (
-            <TaskRow
-              key={`${week.week}-${task.day}`}
-              task={task}
-              week={week.week}
-              roadmapId={roadmapId}
-              onComplete={onTaskComplete}
-            />
-          ))}
-
-          {week.weeklyChallenge && (
-            <div style={{ marginTop: '12px', padding: '12px' }}>
-              <p style={{ fontSize: '12px', color: '#F0EFF8' }}>{week.weeklyChallenge}</p>
+        <div className="px-5 pb-5 pt-4 border-t border-border bg-base/50 space-y-4">
+          {week.goal && (
+            <div className="flex items-start gap-2.5 p-3 rounded-xl border tone-accent">
+              <Zap size={14} className="flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">
+                  Week Goal
+                </p>
+                <p className="text-xs sm:text-sm text-text-primary mt-0.5">{week.goal}</p>
+              </div>
             </div>
           )}
 
-          {week.successMetric && (
-            <div style={{ marginTop: '8px', padding: '12px' }}>
-              <p style={{ fontSize: '12px', color: '#F0EFF8' }}>{week.successMetric}</p>
+          <div className="bg-surface border border-border rounded-xl px-4">
+            {(week.dailyTasks || []).map((task) => (
+              <TaskRow
+                key={`${week.week}-${task.day}`}
+                task={task}
+                week={week.week}
+                roadmapId={roadmapId}
+                onComplete={onTaskComplete}
+              />
+            ))}
+          </div>
+
+          {(week.weeklyChallenge || week.successMetric) && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {week.weeklyChallenge && (
+                <div className="p-3 rounded-xl bg-surface border border-border flex items-start gap-2">
+                  <Trophy size={14} className="flex-shrink-0 mt-0.5" style={{ color: 'var(--warning)' }} />
+                  <div>
+                    <p className="text-[11px] font-semibold text-text-muted">Weekly Challenge</p>
+                    <p className="text-xs text-text-primary mt-0.5">{week.weeklyChallenge}</p>
+                  </div>
+                </div>
+              )}
+              {week.successMetric && (
+                <div className="p-3 rounded-xl bg-surface border border-border flex items-start gap-2">
+                  <Target size={14} className="flex-shrink-0 mt-0.5" style={{ color: 'var(--success)' }} />
+                  <div>
+                    <p className="text-[11px] font-semibold text-text-muted">Success Metric</p>
+                    <p className="text-xs text-text-primary mt-0.5">{week.successMetric}</p>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
       )}
-    </div>
+    </Card>
   );
 };
 
@@ -320,28 +212,31 @@ const WeekPlan = ({ roadmap, onTaskComplete, currentWeek }) => {
   if (!roadmap?.phases?.length) return null;
 
   return (
-    <div>
-      <h2 style={{ fontSize: '18px', fontWeight: '700', color: '#F0EFF8', marginBottom: '16px' }}>
-        Weekly Plan
-      </h2>
+    <div className="space-y-4">
+      <h2 className="text-base font-semibold text-text-primary">Weekly Learning Plan</h2>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        {roadmap.phases.map(phase => (
-          <div key={phase.phase}>
-            <div style={{ marginBottom: '10px' }}>
-              Phase {phase.phase}: {phase.title}
+      <div className="space-y-5">
+        {roadmap.phases.map((phase) => (
+          <div key={phase.phase} className="space-y-3">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Badge variant="default">Phase {phase.phase}</Badge>
+              <h3 className="text-sm font-semibold text-text-primary">{phase.title}</h3>
+              {phase.weekRange && (
+                <span className="text-xs text-text-muted">· {phase.weekRange}</span>
+              )}
             </div>
 
-            {(phase.weeks || []).map(week => (
-              <div key={week.week} style={{ marginBottom: '10px' }}>
+            <div className="space-y-3">
+              {(phase.weeks || []).map((week) => (
                 <WeekCard
+                  key={week.week}
                   week={week}
                   isCurrentWeek={week.week === currentWeek}
                   onTaskComplete={onTaskComplete}
                   roadmapId={roadmap.id || roadmap._id}
                 />
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         ))}
       </div>
