@@ -4,6 +4,7 @@
 
 const env      = require('../config/env');
 const AppError = require('../utils/AppError');
+const logger   = require('../utils/logger');
 
 
 const handleCastErrorDB = (err) =>
@@ -67,26 +68,28 @@ const sendErrorProd = (err, res) => {
 };
 
 
-const errorHandler = (err, req, res, next) => { 
-
- console.error('STACK TRACE:\n', err.stack); 
- 
+const errorHandler = (err, req, res, next) => {
   err.statusCode = err.statusCode || 500;
   err.code       = err.code       || 'INTERNAL_ERROR';
 
-  if (env.IS_DEVELOPMENT) {
-    console.error(`[${new Date().toISOString()}] ${err.statusCode} ${err.message}`);
-  }
-
-
   let error = Object.assign(Object.create(Object.getPrototypeOf(err)), err);
-  error.message = err.message; 
+  error.message = err.message;
 
   if (error.name === 'CastError')             error = handleCastErrorDB(error);
   if (error.code === 11000)                   error = handleDuplicateKeyDB(error);
   if (error.name === 'ValidationError')       error = handleValidationErrorDB(error);
   if (error.name === 'JsonWebTokenError')     error = handleJWTError();
   if (error.name === 'TokenExpiredError')     error = handleJWTExpiredError();
+
+  res.locals.errorCode = error.code;
+  logger.emit('error', 'api_error', {
+    method: req.method,
+    path: (req.originalUrl || req.url || '').split('?')[0],
+    statusCode: error.statusCode,
+    errorCode: error.code,
+    errorMessage: error.message,
+  });
+
   if (env.IS_DEVELOPMENT) {
     sendErrorDev(error, res);
   } else {

@@ -6,6 +6,7 @@ const judge0Service = require('../services/judge0Service');
 const resumeService = require('../services/resumeService');
 const liveVoiceService = require('../services/liveVoiceService');
 const { calculateVoiceMetrics } = require('../utils/voiceMetrics');
+const logger = require('../utils/logger');
 const asyncHandler = require('../utils/asyncHandler');
 const AppError = require('../utils/AppError');
 
@@ -94,6 +95,11 @@ exports.startInterview = asyncHandler(async (req, res) => {
 
   const isCodingRound = Boolean(includeCoding) && !Boolean(liveVoice);
 
+  logger.updateInterviewContext({
+    userId: req.user._id,
+    operation: 'start_interview',
+  });
+
   // Extract text in-memory from uploaded PDF resume (file itself is never stored)
   const resumeText = req.file?.buffer
     ? await resumeService.extractTextFromPdfBuffer(req.file.buffer)
@@ -138,6 +144,20 @@ exports.startInterview = asyncHandler(async (req, res) => {
       questions: [firstQuestion],
       ...(resumeText ? { resumeContext: resumeText } : {}),
       ...(sanitizedJD ? { jobDescription: sanitizedJD } : {}),
+    });
+
+    logger.updateInterviewContext({ interviewId: session._id });
+    logger.emit('info', 'interview_started', {
+      interviewId: session._id.toString(),
+      userId: req.user._id.toString(),
+      company,
+      jobRole,
+      difficulty,
+      mode: 'adaptive',
+      includeCoding: isCodingRound,
+      liveVoice: session.liveVoice,
+      questionCount: session.totalQuestions,
+      personalized: Boolean(resumeText || sanitizedJD),
     });
 
     return res.status(201).json({
@@ -193,6 +213,20 @@ exports.startInterview = asyncHandler(async (req, res) => {
     ...(liveVoice && sanitizedJD ? { jobDescription: sanitizedJD } : {}),
   });
 
+  logger.updateInterviewContext({ interviewId: session._id });
+  logger.emit('info', 'interview_started', {
+    interviewId: session._id.toString(),
+    userId: req.user._id.toString(),
+    company,
+    jobRole,
+    difficulty,
+    mode: 'static',
+    includeCoding: isCodingRound,
+    liveVoice: session.liveVoice,
+    questionCount: session.questions.length,
+    personalized: Boolean(resumeText || sanitizedJD),
+  });
+
   res.status(201).json({
     success: true,
     data: {
@@ -213,6 +247,11 @@ exports.startInterview = asyncHandler(async (req, res) => {
 
 exports.submitAnswer = asyncHandler(async (req, res) => {
   const { id: sessionId } = req.params;
+  logger.updateInterviewContext({
+    interviewId: sessionId,
+    userId: req.user._id,
+    operation: 'submit_answer',
+  });
   const {
     questionIndex,
     answerText,
@@ -989,6 +1028,11 @@ exports.issueLiveVoiceToken = asyncHandler(async (req, res) => {
 
 exports.completeLiveVoice = asyncHandler(async (req, res) => {
   const { id: sessionId } = req.params;
+  logger.updateInterviewContext({
+    interviewId: sessionId,
+    userId: req.user._id,
+    operation: 'complete_live_voice',
+  });
   const { transcript, durationSeconds = 0 } = req.body;
 
   const session = await Session.findOne({
@@ -1108,6 +1152,18 @@ exports.completeLiveVoice = asyncHandler(async (req, res) => {
     throw AppError.conflict('Session already completed');
   }
 
+  const ctxStats = logger.getInterviewContext();
+  logger.emit('info', 'interview_completed', {
+    interviewId: sessionId,
+    userId: req.user._id.toString(),
+    liveVoice: true,
+    overallScore: summary.overallScore,
+    durationMinutes: storedDurationMinutes,
+    totalQuestions: session.questions.length,
+    answeredQuestions: answeredItems.length,
+    ...(ctxStats?.aiCalls ? { tokenUsage: { promptTokens: ctxStats.promptTokens, completionTokens: ctxStats.completionTokens, totalTokens: ctxStats.totalTokens }, aiLatencyMs: ctxStats.aiLatencyMs } : {}),
+  });
+
   res.status(200).json({
     success: true,
     data: {
@@ -1130,6 +1186,11 @@ exports.completeLiveVoice = asyncHandler(async (req, res) => {
 
 exports.completeInterview = asyncHandler(async (req, res) => {
   const { id: sessionId } = req.params;
+  logger.updateInterviewContext({
+    interviewId: sessionId,
+    userId: req.user._id,
+    operation: 'complete_interview',
+  });
 
   const session = await Session.findOne({
     _id:    sessionId,
@@ -1224,6 +1285,16 @@ exports.completeInterview = asyncHandler(async (req, res) => {
   if (!updatedSession) {
     throw AppError.conflict('Session already completed');
   }
+
+  logger.emit('info', 'interview_completed', {
+    interviewId: sessionId,
+    userId: req.user._id.toString(),
+    liveVoice: false,
+    overallScore,
+    durationMinutes: storedDurationMinutes,
+    totalQuestions: session.questions.length,
+    answeredQuestions: session.answers.length,
+  });
 
   res.status(200).json({
     success: true,

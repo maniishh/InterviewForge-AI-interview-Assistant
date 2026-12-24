@@ -7,6 +7,7 @@ const env            = require('../config/env');
 const promptBuilder  = require('../utils/promptBuilder');
 const responseParser = require('../utils/responseParser');
 const AppError       = require('../utils/AppError');
+const logger         = require('../utils/logger');
 
 const NON_RETRYABLE_STATUS_CODES = new Set([400, 401, 403, 429]);
 
@@ -45,6 +46,7 @@ class AIService {
 
     const maxRetries = 3;
     for (let attempt = 0; attempt < maxRetries; attempt++) {
+      const startMs = Date.now();
       try {
         const response = await this.gemini.models.generateContent({
           model: env.GEMINI_MODEL,
@@ -57,6 +59,18 @@ class AIService {
           },
         });
 
+        const usage = response.usageMetadata || {};
+        logger.recordAiCallMetrics({
+          operation: options.operation,
+          provider: 'gemini',
+          model: env.GEMINI_MODEL,
+          latencyMs: Date.now() - startMs,
+          promptTokens: usage.promptTokenCount || 0,
+          completionTokens: usage.candidatesTokenCount || 0,
+          totalTokens: usage.totalTokenCount || 0,
+          success: true,
+        });
+
         return response.text;
       } catch (error) {
         const isRateLimit =
@@ -64,6 +78,16 @@ class AIService {
           error.message?.includes('429') ||
           error.message?.includes('quota') ||
           error.message?.includes('rate');
+
+        logger.recordAiCallMetrics({
+          operation: options.operation,
+          provider: 'gemini',
+          model: env.GEMINI_MODEL,
+          latencyMs: Date.now() - startMs,
+          success: false,
+          errorCode: isRateLimit ? 'RATE_LIMIT' : `HTTP_${error.status || 500}`,
+          errorMessage: error.message,
+        });
 
         if (isRateLimit && attempt < maxRetries - 1) {
           const delayMs = Math.min(1000 * Math.pow(2, attempt) + Math.floor(Math.random() * 500), 5000);
@@ -86,6 +110,7 @@ class AIService {
   }
 
   async callOpenAI(messages, options = {}) {
+    const startMs = Date.now();
     try {
       const response = await this.openai.chat.completions.create({
         model:           'gpt-4o-mini',
@@ -94,8 +119,28 @@ class AIService {
         max_tokens:      options.max_tokens  ?? 2000,
         response_format: { type: 'json_object' },
       });
+      const usage = response.usage || {};
+      logger.recordAiCallMetrics({
+        operation: options.operation,
+        provider: 'openai',
+        model: 'gpt-4o-mini',
+        latencyMs: Date.now() - startMs,
+        promptTokens: usage.prompt_tokens || 0,
+        completionTokens: usage.completion_tokens || 0,
+        totalTokens: usage.total_tokens || 0,
+        success: true,
+      });
       return response.choices[0].message.content;
     } catch (error) {
+      logger.recordAiCallMetrics({
+        operation: options.operation,
+        provider: 'openai',
+        model: 'gpt-4o-mini',
+        latencyMs: Date.now() - startMs,
+        success: false,
+        errorCode: `HTTP_${error.status || 500}`,
+        errorMessage: error.message,
+      });
       if (error.status === 401) throw AppError.unauthorized('Invalid OpenAI API key.');
       if (error.status === 429) throw AppError.tooMany('OpenAI rate limit exceeded.');
       throw AppError.internal(`OpenAI error: ${error.message}`);
@@ -185,7 +230,7 @@ class AIService {
     });
 
     return this.executeWithRetry('generate interview questions', async () => {
-      const raw = await this.call(messages, { temperature: 0.7, max_tokens: 3000 });
+      const raw = await this.call(messages, { temperature: 0.7, max_tokens: 3000, operation: 'generate_questions' });
       return responseParser.parseQuestions(raw);
     });
   }
@@ -348,7 +393,7 @@ class AIService {
     });
 
     return this.executeWithRetry('generate adaptive interview question', async () => {
-      const raw = await this.call(messages, { temperature: 0.7, max_tokens: 1000 });
+      const raw = await this.call(messages, { temperature: 0.7, max_tokens: 1000, operation: 'generate_single_question' });
       return responseParser.parseSingleQuestion(raw, {
         orderIndex: questionIndex,
         difficulty,
@@ -416,6 +461,7 @@ class AIService {
       const raw = await this.call(messages, {
         temperature: 0.2,
         max_tokens: 2000,
+        operation: 'evaluate_answer',
       });
       return responseParser.parseEvaluation(raw);
     });
@@ -439,6 +485,7 @@ class AIService {
       const raw = await this.call(messages, {
         temperature: 0.5,
         max_tokens: 500,
+        operation: 'generate_follow_up',
       });
       return responseParser.parseFollowUp(raw);
     });
@@ -549,7 +596,7 @@ class AIService {
     });
 
     return this.executeWithRetry('generate coding questions', async () => {
-      const raw = await this.call(messages, { temperature: 0.6, max_tokens: 4500 });
+      const raw = await this.call(messages, { temperature: 0.6, max_tokens: 4500, operation: 'generate_coding_questions' });
       return responseParser.parseCodingQuestions(raw, { difficulty });
     });
   }
@@ -581,7 +628,7 @@ class AIService {
     });
 
     return this.executeWithRetry('generate adaptive coding question', async () => {
-      const raw = await this.call(messages, { temperature: 0.6, max_tokens: 3000 });
+      const raw = await this.call(messages, { temperature: 0.6, max_tokens: 3000, operation: 'generate_single_coding_question' });
       return responseParser.parseSingleCodingQuestion(raw, {
         orderIndex: questionIndex,
         difficulty,
@@ -623,7 +670,7 @@ class AIService {
     });
 
     return this.executeWithRetry('evaluate your code submission', async () => {
-      const raw = await this.call(messages, { temperature: 0.2, max_tokens: 2000 });
+      const raw = await this.call(messages, { temperature: 0.2, max_tokens: 2000, operation: 'evaluate_code_answer' });
       return responseParser.parseEvaluation(raw);
     });
   }
