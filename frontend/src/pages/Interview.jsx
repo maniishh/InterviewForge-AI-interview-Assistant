@@ -16,6 +16,7 @@ import {
   TrendingDown,
   Timer,
   Code2,
+  Radio,
 } from 'lucide-react';
 import useInterview from '../hooks/useInterview';
 import Card from '../components/ui/Card';
@@ -24,6 +25,7 @@ import ScoreRing from '../components/ui/ScoreRing';
 import Button from '../components/ui/Button';
 import ThemeToggle from '../components/ui/ThemeToggle';
 import VoiceAnswerInput from '../components/voice/VoiceAnswerInput';
+import LiveVoiceWorkspace from '../components/voice/LiveVoiceWorkspace';
 import CodingWorkspace from '../components/coding/CodingWorkspace';
 
 const TYPE_CONFIG = {
@@ -126,6 +128,8 @@ const Interview = () => {
 
   const {
     mode,
+    liveVoice,
+    liveFallbackNotice,
     totalQuestions,
     currentDifficulty,
     currentDifficultyChange,
@@ -168,6 +172,8 @@ const Interview = () => {
     updateCodeDraft,
     goToNext,
     goToPrev,
+    fallBackToTextMode,
+    finishLiveVoiceResult,
     completeInterview,
     startedAt,
     questionElapsed,
@@ -251,6 +257,11 @@ const Interview = () => {
                 <span className="text-text-muted"> / {totalCount}</span>
               </span>
               <Badge variant={typeConfig.variant}>{typeConfig.label}</Badge>
+              {liveVoice && (
+                <Badge variant="accent">
+                  <Radio size={11} /> Live Voice
+                </Badge>
+              )}
               {currentQuestion.isCodingQuestion && (
                 <Badge variant="accent">
                   <Code2 size={11} /> Coding
@@ -310,7 +321,28 @@ const Interview = () => {
 
       {/* Main Interview Workspace */}
       <main className={`flex-1 ${currentQuestion.isCodingQuestion ? 'max-w-5xl' : 'max-w-4xl'} w-full mx-auto px-4 sm:px-6 py-8 space-y-6`}>
-        <Card className="p-6 sm:p-8 animate-slide-up">
+        {liveFallbackNotice && !liveVoice && (
+          <div
+            role="status"
+            className="p-3.5 rounded-xl border tone-warning flex items-start gap-2.5 text-xs animate-fade-in"
+          >
+            <AlertCircle size={15} className="flex-shrink-0 mt-0.5" />
+            <div>
+              <span className="font-semibold">Text Mode Active:</span> {liveFallbackNotice}
+            </div>
+          </div>
+        )}
+
+        {liveVoice ? (
+          <LiveVoiceWorkspace
+            sessionId={sessionId}
+            questions={questions}
+            onFallBackToText={fallBackToTextMode}
+            onCompleted={finishLiveVoiceResult}
+          />
+        ) : (
+          <>
+            <Card className="p-6 sm:p-8 animate-slide-up">
           <div className="flex items-start gap-3.5">
             <div className="w-8 h-8 rounded-xl border tone-accent flex items-center justify-center flex-shrink-0 mt-0.5">
               <span className="font-mono font-bold text-xs">Q{currentIndex + 1}</span>
@@ -582,6 +614,8 @@ const Interview = () => {
             </Button>
           )}
         </div>
+          </>
+        )}
       </main>
     </div>
   );

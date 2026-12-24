@@ -292,6 +292,9 @@ const History = () => {
                           {session.codeSubmissions?.length > 0 && (
                             <Badge variant="accent">Coding</Badge>
                           )}
+                          {session.liveVoice && (
+                            <Badge variant="accent">Live Voice</Badge>
+                          )}
                         </div>
                       </td>
                       <td className="py-4 px-4 text-xs font-mono text-text-muted">
@@ -369,6 +372,9 @@ const History = () => {
                       )}
                       {session.codeSubmissions?.length > 0 && (
                         <Badge variant="accent">Coding</Badge>
+                      )}
+                      {session.liveVoice && (
+                        <Badge variant="accent">Live Voice</Badge>
                       )}
                     </div>
                     <p className="text-xs text-text-muted mt-0.5 truncate">{session.jobRole}</p>

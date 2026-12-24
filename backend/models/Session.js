@@ -198,6 +198,17 @@ questionTypeCount: {
     // ── CODING SANDBOX ───────────────────────────────────────────────────────
     codeSubmissions: [codeSubmissionSchema],
 
+    // ── LIVE VOICE INTERVIEW ─────────────────────────────────────────────────
+    liveVoice: {
+      type:    Boolean,
+      default: false,
+    },
+    liveTranscript: [{
+      speaker:   { type: String, enum: ['ai', 'user'], required: true },
+      text:      { type: String, required: true, trim: true },
+      timestamp: { type: Date, default: Date.now },
+    }],
+
     // ── PERSONALISATION CONTEXT (extracted plain text only, never PDF files) ─
     resumeContext: {
       type:      String,

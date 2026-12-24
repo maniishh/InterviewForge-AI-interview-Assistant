@@ -38,6 +38,8 @@ const useInterview = () => {
 
   const [sessionId, setSessionId] = useState(saved?.sessionId || null);
   const [mode, setMode] = useState(saved?.mode || 'static');
+  const [liveVoice, setLiveVoice] = useState(Boolean(saved?.liveVoice));
+  const [liveFallbackNotice, setLiveFallbackNotice] = useState(saved?.liveFallbackNotice || '');
   const [totalQuestions, setTotalQuestions] = useState(
     saved?.totalQuestions ?? saved?.questions?.length ?? 0
   );
@@ -88,6 +90,8 @@ const useInterview = () => {
       saveToStorage({
         sessionId,
         mode,
+        liveVoice,
+        liveFallbackNotice,
         totalQuestions,
         currentDifficulty,
         difficultyHistory,
@@ -111,6 +115,8 @@ const useInterview = () => {
   }, [
     sessionId,
     mode,
+    liveVoice,
+    liveFallbackNotice,
     totalQuestions,
     currentDifficulty,
     difficultyHistory,
@@ -166,6 +172,7 @@ const useInterview = () => {
       questionCount,
       mode: requestedMode = 'static',
       includeCoding = false,
+      liveVoice: requestedLiveVoice = false,
       resumeFile = null,
       jobDescription = '',
     }) => {
@@ -183,6 +190,7 @@ const useInterview = () => {
           formData.append('questionCount', String(questionCount));
           formData.append('mode', requestedMode);
           formData.append('includeCoding', String(Boolean(includeCoding)));
+          formData.append('liveVoice', String(Boolean(requestedLiveVoice)));
           if (trimmedJD) {
             formData.append('jobDescription', trimmedJD);
           }
@@ -196,6 +204,7 @@ const useInterview = () => {
             questionCount,
             mode: requestedMode,
             includeCoding,
+            liveVoice: Boolean(requestedLiveVoice),
             ...(trimmedJD ? { jobDescription: trimmedJD } : {}),
           };
         }
@@ -206,6 +215,7 @@ const useInterview = () => {
           sessionId: id,
           questions: qs,
           mode: sessionMode = 'static',
+          liveVoice: sessionLiveVoice = Boolean(requestedLiveVoice),
           totalQuestions: sessionTotal = qs.length,
           currentDifficulty: sessionDiff = difficulty,
           difficultyHistory: sessionHistory = [],
@@ -218,6 +228,8 @@ const useInterview = () => {
 
         setSessionId(id);
         setMode(sessionMode);
+        setLiveVoice(Boolean(sessionLiveVoice));
+        setLiveFallbackNotice('');
         setTotalQuestions(sessionTotal);
         setCurrentDifficulty(sessionDiff);
         setDifficultyHistory(sessionHistory);
@@ -244,6 +256,8 @@ const useInterview = () => {
         saveToStorage({
           sessionId: id,
           mode: sessionMode,
+          liveVoice: Boolean(sessionLiveVoice),
+          liveFallbackNotice: '',
           totalQuestions: sessionTotal,
           currentDifficulty: sessionDiff,
           difficultyHistory: sessionHistory,
@@ -265,7 +279,9 @@ const useInterview = () => {
         });
 
         toast.success(
-          sessionMode === 'adaptive'
+          sessionLiveVoice
+            ? `Live voice interview ready — connecting microphone`
+            : sessionMode === 'adaptive'
             ? `Adaptive interview started — Question 1 (${sessionDiff}) ready`
             : includeCoding
             ? `Coding round started — ${qs.length} challenges ready`
@@ -657,6 +673,26 @@ const useInterview = () => {
     }
   }, [currentIndex, switchQuestionTimer]);
 
+  const fallBackToTextMode = useCallback((reason = '') => {
+    setLiveVoice(false);
+    setLiveFallbackNotice(
+      reason || 'Switched to text interview mode so you can finish your questions.'
+    );
+    setQuestionActiveSince((prev) => ({
+      ...prev,
+      [currentIndex]: prev[currentIndex] || Date.now(),
+    }));
+  }, [currentIndex]);
+
+  const finishLiveVoiceResult = useCallback(
+    (resultData) => {
+      setSessionResult(resultData);
+      clearStorage();
+      navigate('/feedback', { state: { result: resultData, sessionId } });
+    },
+    [navigate, sessionId]
+  );
+
   const completeInterview = useCallback(async () => {
     if (!sessionId) return;
 
@@ -714,6 +750,8 @@ const useInterview = () => {
   return {
     sessionId,
     mode,
+    liveVoice,
+    liveFallbackNotice,
     totalQuestions: expectedQuestionCount,
     currentDifficulty,
     difficultyHistory,
@@ -775,6 +813,8 @@ const useInterview = () => {
     clearCodeError,
     goToNext,
     goToPrev,
+    fallBackToTextMode,
+    finishLiveVoiceResult,
     completeInterview,
   };
 };

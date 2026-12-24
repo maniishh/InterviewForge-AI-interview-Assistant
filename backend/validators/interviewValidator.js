@@ -54,6 +54,9 @@ const startInterviewSchema = Joi.object({
   includeCoding: Joi.boolean()
     .default(false),
 
+  liveVoice: Joi.boolean()
+    .default(false),
+
   jobDescription: Joi.string()
     .max(5000)
     .allow('')
@@ -167,10 +170,32 @@ const submitCodeSchema = runCodeSchema.keys({
   }).optional(),
 });
 
+const completeLiveVoiceSchema = Joi.object({
+  transcript: Joi.array()
+    .items(
+      Joi.object({
+        speaker: Joi.string().valid('ai', 'user').required(),
+        text: Joi.string().trim().min(1).max(10000).required(),
+        timestamp: Joi.date().iso().optional(),
+      })
+    )
+    .max(500)
+    .required()
+    .messages({
+      'any.required': 'Transcript is required',
+    }),
+
+  durationSeconds: Joi.number()
+    .min(0)
+    .max(3600)
+    .default(0),
+});
+
 module.exports = {
   startInterviewSchema,
   submitAnswerSchema,
   submitFollowUpSchema,
   runCodeSchema,
   submitCodeSchema,
+  completeLiveVoiceSchema,
 };

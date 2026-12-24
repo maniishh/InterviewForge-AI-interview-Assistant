@@ -17,6 +17,7 @@ const {
   submitFollowUpSchema,
   runCodeSchema,
   submitCodeSchema,
+  completeLiveVoiceSchema,
 } = require('../validators/interviewValidator');
 
 router.use(protect);
@@ -61,6 +62,19 @@ router.post(
   submitAnswerLimiter,
   validate(submitCodeSchema),
   interviewController.submitCode
+);
+
+router.post(
+  '/:id/live/token',
+  submitAnswerLimiter,
+  interviewController.issueLiveVoiceToken
+);
+
+router.post(
+  '/:id/live/complete',
+  submitAnswerLimiter,
+  validate(completeLiveVoiceSchema),
+  interviewController.completeLiveVoice
 );
 
 router.post(

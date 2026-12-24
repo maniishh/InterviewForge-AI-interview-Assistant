@@ -37,8 +37,11 @@ const env = {
   // AI
   AI_PROVIDER:    getEnv('AI_PROVIDER',    { defaultValue: 'openai' }),
   OPENAI_API_KEY: getEnv('OPENAI_API_KEY', { required: false, defaultValue: '' }),
+  OPENAI_REALTIME_MODEL: getEnv('OPENAI_REALTIME_MODEL', { required: false, defaultValue: 'gpt-realtime' }) || 'gpt-realtime',
   GEMINI_API_KEY: getEnv('GEMINI_API_KEY', { required: false, defaultValue: '' }),
   GEMINI_MODEL:   getEnv('GEMINI_MODEL',   { required: false, defaultValue: 'gemini-3.5-flash-lite' }) || 'gemini-3.5-flash-lite',
+  GEMINI_LIVE_MODEL: getEnv('GEMINI_LIVE_MODEL', { required: false, defaultValue: 'models/gemini-2.5-flash-native-audio-preview-12-2025' }) || 'models/gemini-2.5-flash-native-audio-preview-12-2025',
+  LIVE_VOICE_MAX_SECONDS: Number(getEnv('LIVE_VOICE_MAX_SECONDS', { required: false, defaultValue: '600' })) || 600,
  
 PINECONE_API_KEY:   getEnv('PINECONE_API_KEY',   { required: false, defaultValue: '' }),
 PINECONE_INDEX_NAME:getEnv('PINECONE_INDEX_NAME', { required: false, defaultValue: 'interviewforge-questions' }),

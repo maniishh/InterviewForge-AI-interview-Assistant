@@ -20,6 +20,7 @@ import {
   Gauge,
   MessageSquareWarning,
   PauseCircle,
+  Radio,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { downloadInterviewReportPdf } from '../utils/pdfReportGenerator';
@@ -368,6 +369,7 @@ const Feedback = () => {
   const evaluations = session?.evaluations || [];
   const followUps = session?.followUps || [];
   const codeSubmissions = session?.codeSubmissions || [];
+  const liveTranscript = session?.liveTranscript || [];
 
   const keyStrengths = evaluations.map((e) => e.strengths).filter(Boolean);
   const keyImprovements = evaluations.map((e) => e.improvements).filter(Boolean);
@@ -420,6 +422,11 @@ const Feedback = () => {
               {codeSubmissions.length > 0 && (
                 <Badge variant="accent">
                   <Code2 size={11} /> Coding Round
+                </Badge>
+              )}
+              {session?.liveVoice && (
+                <Badge variant="accent">
+                  <Radio size={11} /> Live Voice
                 </Badge>
               )}
             </div>
@@ -598,6 +605,41 @@ const Feedback = () => {
           ))}
         </div>
       </div>
+
+      {liveTranscript.length > 0 && (
+        <Card className="p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg border tone-accent flex items-center justify-center">
+                <Radio size={14} />
+              </div>
+              <h2 className="text-sm font-semibold text-text-primary">
+                Live Voice Conversation Transcript
+              </h2>
+            </div>
+            <span className="text-xs font-mono text-text-muted">
+              {liveTranscript.length} turn{liveTranscript.length !== 1 ? 's' : ''}
+            </span>
+          </div>
+          <div className="bg-base border border-border rounded-xl p-4 max-h-72 overflow-y-auto space-y-2.5">
+            {liveTranscript.map((turn, idx) => (
+              <div
+                key={idx}
+                className={`p-3 rounded-xl text-xs leading-relaxed ${
+                  turn.speaker === 'ai'
+                    ? 'bg-surface border border-border text-text-primary'
+                    : 'bg-accent-subtle border border-accent/30 text-text-primary ml-4 sm:ml-8'
+                }`}
+              >
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-accent mb-0.5">
+                  {turn.speaker === 'ai' ? 'AI Interviewer' : 'You'}
+                </span>
+                {turn.text}
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       <Card className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border tone-accent">
         <div>
