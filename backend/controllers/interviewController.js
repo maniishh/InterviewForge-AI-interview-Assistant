@@ -2,6 +2,7 @@
 
 const Session = require('../models/Session');
 const aiService = require('../services/aiService');
+const judge0Service = require('../services/judge0Service');
 const asyncHandler = require('../utils/asyncHandler');
 const AppError = require('../utils/AppError');
 
@@ -48,18 +49,54 @@ const formatEvaluation = (evaluation) => ({
   suggestedAnswer:    evaluation.suggestedAnswer,
 });
 
+const generateAdaptiveQuestionForSession = (session, { difficulty, nextIndex, expectedTotal }) => {
+  const isCodingRound = (session.questions || []).some((q) => q.isCodingQuestion);
+  if (isCodingRound) {
+    return aiService.generateSingleCodingQuestion({
+      company: session.company,
+      jobRole: session.jobRole,
+      difficulty,
+      questionIndex: nextIndex,
+      previousQuestions: session.questions,
+    });
+  }
+  return aiService.generateSingleQuestion({
+    company: session.company,
+    jobRole: session.jobRole,
+    difficulty,
+    questionIndex: nextIndex,
+    totalQuestions: expectedTotal,
+    previousQuestions: session.questions,
+  });
+};
+
 exports.startInterview = asyncHandler(async (req, res) => {
-  const { company, jobRole, difficulty, questionCount, mode = 'static' } = req.body;
+  const {
+    company,
+    jobRole,
+    difficulty,
+    questionCount,
+    mode = 'static',
+    includeCoding = false,
+  } = req.body;
 
   if (mode === 'adaptive') {
-    const firstQuestion = await aiService.generateSingleQuestion({
-      company,
-      jobRole,
-      difficulty,
-      questionIndex: 0,
-      totalQuestions: questionCount,
-      previousQuestions: [],
-    });
+    const firstQuestion = includeCoding
+      ? await aiService.generateSingleCodingQuestion({
+          company,
+          jobRole,
+          difficulty,
+          questionIndex: 0,
+          previousQuestions: [],
+        })
+      : await aiService.generateSingleQuestion({
+          company,
+          jobRole,
+          difficulty,
+          questionIndex: 0,
+          totalQuestions: questionCount,
+          previousQuestions: [],
+        });
 
     const session = await Session.create({
       userId: req.user._id,
@@ -81,6 +118,7 @@ exports.startInterview = asyncHandler(async (req, res) => {
         jobRole: session.jobRole,
         difficulty: session.difficulty,
         mode: session.mode,
+        includeCoding,
         totalQuestions: session.totalQuestions,
         currentDifficulty: session.currentDifficulty,
         difficultyHistory: session.difficultyHistory,
@@ -91,12 +129,19 @@ exports.startInterview = asyncHandler(async (req, res) => {
     });
   }
 
-  const questions = await aiService.generateQuestions({
-    company,
-    jobRole,
-    difficulty,
-    count: questionCount,
-  });
+  const questions = includeCoding
+    ? await aiService.generateCodingQuestions({
+        company,
+        jobRole,
+        difficulty,
+        count: questionCount,
+      })
+    : await aiService.generateQuestions({
+        company,
+        jobRole,
+        difficulty,
+        count: questionCount,
+      });
 
   const session = await Session.create({
     userId: req.user._id,
@@ -117,6 +162,7 @@ exports.startInterview = asyncHandler(async (req, res) => {
       jobRole: session.jobRole,
       difficulty: session.difficulty,
       mode: session.mode,
+      includeCoding,
       questions: session.questions,
       status: session.status,
     },
@@ -126,7 +172,7 @@ exports.startInterview = asyncHandler(async (req, res) => {
 
 exports.submitAnswer = asyncHandler(async (req, res) => {
   const { id: sessionId } = req.params;
-  const { questionIndex, answerText } = req.body;
+  const { questionIndex, answerText, timeTakenSeconds } = req.body;
 
   const session = await Session.findOne({
     _id: sessionId,
@@ -199,11 +245,17 @@ exports.submitAnswer = asyncHandler(async (req, res) => {
       )
     : null;
 
+  const normalizedTime =
+    typeof timeTakenSeconds === 'number' && Number.isFinite(timeTakenSeconds)
+      ? Math.max(0, Math.round(timeTakenSeconds))
+      : undefined;
+
   const pushPayload = {
     answers: {
       text:        answerText,
       questionIndex,
       submittedAt: new Date(),
+      ...(normalizedTime !== undefined ? { timeTakenSeconds: normalizedTime } : {}),
     },
     evaluations: {
       ...evaluation,
@@ -264,13 +316,10 @@ exports.submitAnswer = asyncHandler(async (req, res) => {
 
     if (nextIndex < expectedTotal && !updatedSession.questions[questionIndex + 1]) {
       try {
-        const generated = await aiService.generateSingleQuestion({
-          company: session.company,
-          jobRole: session.jobRole,
+        const generated = await generateAdaptiveQuestionForSession(updatedSession, {
           difficulty: transition.to,
-          questionIndex: nextIndex,
-          totalQuestions: expectedTotal,
-          previousQuestions: updatedSession.questions,
+          nextIndex,
+          expectedTotal,
         });
 
         const withNext = await Session.findOneAndUpdate(
@@ -299,6 +348,7 @@ exports.submitAnswer = asyncHandler(async (req, res) => {
     success: true,
     data: {
       questionIndex,
+      ...(normalizedTime !== undefined ? { timeTakenSeconds: normalizedTime } : {}),
       evaluation: formatEvaluation(evaluation),
       followUp: followUpEntry
         ? {
@@ -359,13 +409,10 @@ exports.generateNextQuestion = asyncHandler(async (req, res) => {
     );
   }
 
-  const generated = await aiService.generateSingleQuestion({
-    company: session.company,
-    jobRole: session.jobRole,
+  const generated = await generateAdaptiveQuestionForSession(session, {
     difficulty: session.currentDifficulty || session.difficulty,
-    questionIndex: nextIndex,
-    totalQuestions: expectedTotal,
-    previousQuestions: session.questions,
+    nextIndex,
+    expectedTotal,
   });
 
   const updatedSession = await Session.findOneAndUpdate(
@@ -391,6 +438,247 @@ exports.generateNextQuestion = asyncHandler(async (req, res) => {
       currentDifficulty: updatedSession.currentDifficulty,
     },
     message: 'Next adaptive question generated successfully',
+  });
+});
+
+exports.runCode = asyncHandler(async (req, res) => {
+  const { id: sessionId } = req.params;
+  const { questionIndex, language, code } = req.body;
+
+  const session = await Session.findOne({
+    _id: sessionId,
+    userId: req.user._id,
+  });
+
+  if (!session) {
+    throw AppError.notFound('Interview session not found');
+  }
+
+  if (session.status !== 'in-progress') {
+    throw AppError.badRequest('This interview session is already completed');
+  }
+
+  const question = session.questions[questionIndex];
+  if (!question) {
+    throw AppError.badRequest(`Question at index ${questionIndex} does not exist`);
+  }
+
+  if (!question.isCodingQuestion || !question.codingMeta?.testCases?.length) {
+    throw AppError.badRequest('This question is not a coding challenge with test cases');
+  }
+
+  const visibleCases = question.codingMeta.testCases.filter((tc) => !tc.isHidden);
+  const casesToRun = visibleCases.length > 0 ? visibleCases : question.codingMeta.testCases;
+
+  const runResult = await judge0Service.runTestCases({
+    language,
+    code,
+    testCases: casesToRun,
+  });
+
+  res.status(200).json({
+    success: true,
+    data: {
+      questionIndex,
+      ...runResult,
+    },
+    message: `Executed ${runResult.testsPassed}/${runResult.testsTotal} sample tests via Judge0`,
+  });
+});
+
+exports.submitCode = asyncHandler(async (req, res) => {
+  const { id: sessionId } = req.params;
+  const { questionIndex, language, code, timeTakenSeconds } = req.body;
+
+  const session = await Session.findOne({
+    _id: sessionId,
+    userId: req.user._id,
+  });
+
+  if (!session) {
+    throw AppError.notFound('Interview session not found');
+  }
+
+  if (session.status !== 'in-progress') {
+    throw AppError.badRequest('This interview session is already completed');
+  }
+
+  const question = session.questions[questionIndex];
+  if (!question) {
+    throw AppError.badRequest(`Question at index ${questionIndex} does not exist`);
+  }
+
+  if (!question.isCodingQuestion || !question.codingMeta?.testCases?.length) {
+    throw AppError.badRequest('This question is not a coding challenge');
+  }
+
+  const alreadySubmitted =
+    (session.codeSubmissions || []).some((c) => c.questionIndex === questionIndex) ||
+    session.answers.some((a) => a.questionIndex === questionIndex);
+
+  if (alreadySubmitted) {
+    throw AppError.conflict(`Code for question ${questionIndex + 1} has already been submitted`);
+  }
+
+  // Execute all sample and hidden test cases via Judge0 (never executed locally)
+  const testResults = await judge0Service.runTestCases({
+    language,
+    code,
+    testCases: question.codingMeta.testCases,
+  });
+
+  const evaluation = await aiService.evaluateCodeAnswer({
+    question,
+    language,
+    code,
+    testResults,
+    company: session.company,
+    jobRole: session.jobRole,
+  });
+
+  const normalizedTime =
+    typeof timeTakenSeconds === 'number' && Number.isFinite(timeTakenSeconds)
+      ? Math.max(0, Math.round(timeTakenSeconds))
+      : undefined;
+
+  const isAdaptive = session.mode === 'adaptive';
+  const transition = isAdaptive
+    ? getAdaptiveTransition(
+        session.currentDifficulty || session.difficulty,
+        evaluation.overallScore,
+        questionIndex
+      )
+    : null;
+
+  const codeSubmissionEntry = {
+    questionIndex,
+    language,
+    code,
+    testsPassed: testResults.testsPassed,
+    testsTotal: testResults.testsTotal,
+    evaluation: {
+      ...evaluation,
+      questionIndex,
+    },
+    submittedAt: new Date(),
+  };
+
+  const pushPayload = {
+    codeSubmissions: codeSubmissionEntry,
+    answers: {
+      text: `[${language}] Submitted code (${testResults.testsPassed}/${testResults.testsTotal} tests passed)`,
+      questionIndex,
+      submittedAt: new Date(),
+      ...(normalizedTime !== undefined ? { timeTakenSeconds: normalizedTime } : {}),
+    },
+    evaluations: {
+      ...evaluation,
+      questionIndex,
+    },
+  };
+
+  if (transition?.historyEntry) {
+    pushPayload.difficultyHistory = transition.historyEntry;
+  }
+
+  const updatedSession = await Session.findOneAndUpdate(
+    {
+      _id: sessionId,
+      userId: req.user._id,
+      status: 'in-progress',
+      'codeSubmissions.questionIndex': { $ne: questionIndex },
+      'answers.questionIndex': { $ne: questionIndex },
+      'evaluations.questionIndex': { $ne: questionIndex },
+    },
+    {
+      $push: pushPayload,
+      ...(transition ? { $set: { currentDifficulty: transition.to } } : {}),
+    },
+    { returnDocument: 'after' }
+  );
+
+  if (!updatedSession) {
+    const latestSession = await Session.findOne({
+      _id: sessionId,
+      userId: req.user._id,
+    }).select('status');
+
+    if (!latestSession) {
+      throw AppError.notFound('Interview session not found');
+    }
+    if (latestSession.status !== 'in-progress') {
+      throw AppError.conflict('This interview session is already completed');
+    }
+    throw AppError.conflict(`Code for question ${questionIndex + 1} has already been submitted`);
+  }
+
+  let nextQuestion = null;
+  let nextQuestionError = null;
+  let finalSession = updatedSession;
+
+  if (isAdaptive) {
+    const expectedTotal = updatedSession.totalQuestions || 5;
+    const nextIndex = updatedSession.questions.length;
+
+    if (nextIndex < expectedTotal && !updatedSession.questions[questionIndex + 1]) {
+      try {
+        const generated = await generateAdaptiveQuestionForSession(updatedSession, {
+          difficulty: transition.to,
+          nextIndex,
+          expectedTotal,
+        });
+
+        const withNext = await Session.findOneAndUpdate(
+          {
+            _id: sessionId,
+            userId: req.user._id,
+            status: 'in-progress',
+            'questions.orderIndex': { $ne: generated.orderIndex },
+          },
+          { $push: { questions: generated } },
+          { returnDocument: 'after' }
+        );
+
+        if (withNext) {
+          finalSession = withNext;
+          nextQuestion = withNext.questions[withNext.questions.length - 1];
+        }
+      } catch (err) {
+        console.warn(`⚠️  Adaptive coding Q${nextIndex + 1} generation failed: ${err.message}`);
+        nextQuestionError = err.message;
+      }
+    }
+  }
+
+  res.status(200).json({
+    success: true,
+    data: {
+      questionIndex,
+      language,
+      ...(normalizedTime !== undefined ? { timeTakenSeconds: normalizedTime } : {}),
+      testResults,
+      evaluation: formatEvaluation(evaluation),
+      codeSubmission: {
+        questionIndex,
+        language,
+        code,
+        testsPassed: testResults.testsPassed,
+        testsTotal: testResults.testsTotal,
+        evaluation: formatEvaluation(evaluation),
+      },
+      ...(isAdaptive
+        ? {
+            mode: 'adaptive',
+            currentDifficulty: finalSession.currentDifficulty,
+            difficultyHistory: finalSession.difficultyHistory,
+            difficultyChange: transition.historyEntry,
+            totalQuestions: finalSession.totalQuestions,
+            nextQuestion,
+            ...(nextQuestionError ? { nextQuestionError } : {}),
+          }
+        : {}),
+    },
+    message: 'Code submitted and evaluated successfully',
   });
 });
 
@@ -490,6 +778,7 @@ exports.submitFollowUp = asyncHandler(async (req, res) => {
     success: true,
     data: {
       questionIndex,
+      ...(normalizedTime !== undefined ? { timeTakenSeconds: normalizedTime } : {}),
       evaluation: formatEvaluation(evaluation),
     },
     message: 'Follow-up answer submitted and evaluated successfully',

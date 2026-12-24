@@ -1,5 +1,14 @@
-import { TrendingUp, TrendingDown, Minus, Award, Target, Clock, Zap } from 'lucide-react';
+import { TrendingUp, TrendingDown, Minus, Award, Target, Clock, Zap, Timer } from 'lucide-react';
 import Card from '../ui/Card';
+
+const formatPacing = (seconds) => {
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0) return '—';
+  const rounded = Math.round(seconds);
+  if (rounded < 60) return `${rounded}s`;
+  const mins = Math.floor(rounded / 60);
+  const secs = rounded % 60;
+  return `${mins}m ${secs}s`;
+};
 
 const StatCard = ({ icon: Icon, label, value, sub, iconClass, trend }) => (
   <Card className="p-5 flex flex-col gap-3 hover:border-border-strong transition-all">
@@ -40,10 +49,12 @@ const SummaryCards = ({ overview }) => {
     improvementPct,
     totalQuestions,
     avgDuration,
+    avgPacingSeconds,
+    timedAnswersCount,
   } = overview;
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
       <StatCard
         icon={Zap}
         label="Total Interviews"
@@ -72,6 +83,17 @@ const SummaryCards = ({ overview }) => {
         value={`${avgDuration || 0}m`}
         sub="Per interview session"
         iconClass="tone-accent"
+      />
+      <StatCard
+        icon={Timer}
+        label="Avg Pacing"
+        value={formatPacing(avgPacingSeconds)}
+        sub={
+          timedAnswersCount > 0
+            ? `Per question (${timedAnswersCount} timed)`
+            : 'Per question (no timed answers yet)'
+        }
+        iconClass="tone-success"
       />
     </div>
   );

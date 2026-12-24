@@ -14,6 +14,8 @@ import {
   CornerDownRight,
   TrendingUp,
   TrendingDown,
+  Timer,
+  Code2,
 } from 'lucide-react';
 import useInterview from '../hooks/useInterview';
 import Card from '../components/ui/Card';
@@ -22,6 +24,7 @@ import ScoreRing from '../components/ui/ScoreRing';
 import Button from '../components/ui/Button';
 import ThemeToggle from '../components/ui/ThemeToggle';
 import VoiceAnswerInput from '../components/voice/VoiceAnswerInput';
+import CodingWorkspace from '../components/coding/CodingWorkspace';
 
 const TYPE_CONFIG = {
   technical: {
@@ -137,29 +140,42 @@ const Interview = () => {
     currentFollowUpDraft,
     hasPendingFollowUp,
     pendingFollowUpCount,
+    currentCodeDraft,
+    currentCodeResult,
+    currentCodeSubmission,
     isLastQuestion,
     answeredCount,
     allAnswered,
     progress,
     isSubmitting,
     isSubmittingFollowUp,
+    isRunningCode,
+    isSubmittingCode,
     isGeneratingNext,
     isCompleting,
     submitError,
     followUpError,
     nextQuestionError,
+    codeError,
     submitAnswer,
     submitFollowUp,
+    runCode,
+    submitCode,
     generateNextQuestion,
     updateDraftAnswer,
     updateFollowUpDraft,
+    updateCodeDraft,
     goToNext,
     goToPrev,
     completeInterview,
+    startedAt,
+    questionElapsed,
+    questionActiveSince,
+    questionTimes,
     sessionId,
   } = useInterview();
 
-  const [timeSeconds, setTimeSeconds] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     const saved = sessionStorage.getItem('interviewforge_session');
@@ -169,12 +185,25 @@ const Interview = () => {
   }, [sessionId, questions.length, navigate]);
 
   useEffect(() => {
-    const t = setInterval(() => setTimeSeconds((s) => s + 1), 1000);
+    const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
 
   const submitted = !!currentEvaluation;
   const followUpSubmitted = Boolean(currentFollowUp?.evaluation);
+  const totalSeconds = Math.max(0, Math.floor((now - startedAt) / 1000));
+  const currentQuestionSeconds =
+    questionTimes[currentIndex] != null
+      ? questionTimes[currentIndex]
+      : Math.max(
+          0,
+          Math.floor(
+            (questionElapsed[currentIndex] || 0) +
+              (questionActiveSince[currentIndex]
+                ? Math.max(0, (now - questionActiveSince[currentIndex]) / 1000)
+                : 0)
+          )
+        );
 
   const formatTime = (s) => {
     const m = Math.floor(s / 60);
@@ -221,6 +250,11 @@ const Interview = () => {
                 <span className="text-text-muted"> / {totalCount}</span>
               </span>
               <Badge variant={typeConfig.variant}>{typeConfig.label}</Badge>
+              {currentQuestion.isCodingQuestion && (
+                <Badge variant="accent">
+                  <Code2 size={11} /> Coding
+                </Badge>
+              )}
               {mode === 'adaptive' && (
                 <>
                   <Badge variant={DIFFICULTY_VARIANT[activeDifficulty] || 'accent'} className="capitalize">
@@ -239,12 +273,22 @@ const Interview = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 text-xs">
-            <div className="flex items-center gap-1.5 text-text-muted font-mono bg-base border border-border px-2.5 py-1 rounded-lg">
-              <Clock size={13} className="text-accent" />
-              {formatTime(timeSeconds)}
+          <div className="flex items-center gap-2.5 text-xs">
+            <div
+              title="Time spent on current question (persists across reloads)"
+              className="flex items-center gap-1.5 text-text-primary font-mono bg-base border border-border px-2.5 py-1 rounded-lg"
+            >
+              <Timer size={13} className="text-accent" />
+              Q{currentIndex + 1}: {formatTime(currentQuestionSeconds)}
             </div>
-            <div className="hidden sm:block text-text-muted">
+            <div
+              title="Total interview elapsed time"
+              className="hidden sm:flex items-center gap-1.5 text-text-muted font-mono bg-base border border-border px-2.5 py-1 rounded-lg"
+            >
+              <Clock size={13} className="text-accent" />
+              {formatTime(totalSeconds)}
+            </div>
+            <div className="hidden md:block text-text-muted">
               <span className="font-mono font-semibold" style={{ color: 'var(--success-text)' }}>
                 {answeredCount}
               </span>
@@ -264,14 +308,19 @@ const Interview = () => {
       </header>
 
       {/* Main Interview Workspace */}
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <main className={`flex-1 ${currentQuestion.isCodingQuestion ? 'max-w-5xl' : 'max-w-4xl'} w-full mx-auto px-4 sm:px-6 py-8 space-y-6`}>
         <Card className="p-6 sm:p-8 animate-slide-up">
           <div className="flex items-start gap-3.5">
             <div className="w-8 h-8 rounded-xl border tone-accent flex items-center justify-center flex-shrink-0 mt-0.5">
               <span className="font-mono font-bold text-xs">Q{currentIndex + 1}</span>
             </div>
             <div className="flex-1">
-              <h1 className="text-lg sm:text-xl font-semibold text-text-primary leading-relaxed">
+              {currentQuestion.isCodingQuestion && currentQuestion.codingMeta?.title && (
+                <p className="text-xs font-bold uppercase tracking-wider text-accent mb-1">
+                  {currentQuestion.codingMeta.title}
+                </p>
+              )}
+              <h1 className="text-lg sm:text-xl font-semibold text-text-primary leading-relaxed whitespace-pre-line">
                 {currentQuestion.text}
               </h1>
             </div>
@@ -279,46 +328,68 @@ const Interview = () => {
 
           <div className="mt-5 px-3.5 py-2.5 rounded-xl bg-base border border-border flex items-start gap-2.5">
             <Lightbulb size={15} className="flex-shrink-0 mt-0.5" style={{ color: 'var(--warning)' }} />
-            <p className="text-xs text-text-muted leading-relaxed">{typeConfig.hint}</p>
+            <p className="text-xs text-text-muted leading-relaxed">
+              {currentQuestion.isCodingQuestion
+                ? 'Choose JavaScript, Python, or Java, read inputs from stdin, write your output to stdout, run tests via Judge0, and submit for AI feedback.'
+                : typeConfig.hint}
+            </p>
           </div>
         </Card>
 
-        <Card className="p-6 animate-slide-up space-y-4">
-          <VoiceAnswerInput
-            key={currentIndex}
-            onAnswer={handleAnswer}
-            onDraftChange={updateDraftAnswer}
-            isSubmitting={isSubmitting}
-            disabled={submitted}
-            initialAnswer={currentAnswer || currentDraft}
-          />
+        {currentQuestion.isCodingQuestion ? (
+          <Card className="p-6 animate-slide-up">
+            <CodingWorkspace
+              key={`coding-${currentIndex}`}
+              question={currentQuestion}
+              draftState={currentCodeDraft}
+              submission={currentCodeSubmission}
+              testRunResult={currentCodeResult}
+              isRunning={isRunningCode}
+              isSubmitting={isSubmittingCode}
+              codeError={codeError}
+              onDraftChange={updateCodeDraft}
+              onRunCode={runCode}
+              onSubmitCode={submitCode}
+            />
+          </Card>
+        ) : (
+          <Card className="p-6 animate-slide-up space-y-4">
+            <VoiceAnswerInput
+              key={currentIndex}
+              onAnswer={handleAnswer}
+              onDraftChange={updateDraftAnswer}
+              isSubmitting={isSubmitting}
+              disabled={submitted}
+              initialAnswer={currentAnswer || currentDraft}
+            />
 
-          {submitError && !submitted && (
-            <div
-              role="alert"
-              className="p-4 rounded-xl border tone-danger flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in"
-            >
-              <div className="flex items-start gap-2.5">
-                <AlertCircle size={16} className="flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-xs font-semibold">Evaluation failed — your answer was preserved</p>
-                  <p className="text-xs opacity-90 mt-0.5">{submitError}</p>
-                </div>
-              </div>
-
-              <Button
-                type="button"
-                variant="danger"
-                size="sm"
-                onClick={() => handleAnswer(currentDraft)}
-                disabled={isSubmitting || !currentDraft?.trim()}
-                leftIcon={<RotateCcw size={13} />}
+            {submitError && !submitted && (
+              <div
+                role="alert"
+                className="p-4 rounded-xl border tone-danger flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in"
               >
-                Retry
-              </Button>
-            </div>
-          )}
-        </Card>
+                <div className="flex items-start gap-2.5">
+                  <AlertCircle size={16} className="flex-shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-xs font-semibold">Evaluation failed — your answer was preserved</p>
+                    <p className="text-xs opacity-90 mt-0.5">{submitError}</p>
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  onClick={() => handleAnswer(currentDraft)}
+                  disabled={isSubmitting || !currentDraft?.trim()}
+                  leftIcon={<RotateCcw size={13} />}
+                >
+                  Retry
+                </Button>
+              </div>
+            )}
+          </Card>
+        )}
 
         {currentEvaluation && (
           <EvaluationCard

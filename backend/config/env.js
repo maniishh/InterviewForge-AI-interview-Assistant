@@ -49,6 +49,11 @@ PINECONE_INDEX_NAME:getEnv('PINECONE_INDEX_NAME', { required: false, defaultValu
   RATE_LIMIT_MAX:       Number(getEnv('RATE_LIMIT_MAX',        { defaultValue: '100'    })),
 
   USE_AI_MOCK: String(getEnv('USE_AI_MOCK', { required: false, defaultValue: 'false' })).trim().toLowerCase() === 'true',
+
+  // Judge0 sandbox (server-side only — never exposed to frontend)
+  JUDGE0_API_URL:  getEnv('JUDGE0_API_URL',  { required: false, defaultValue: 'https://ce.judge0.com' }),
+  JUDGE0_API_KEY:  getEnv('JUDGE0_API_KEY',  { required: false, defaultValue: '' }),
+  JUDGE0_API_HOST: getEnv('JUDGE0_API_HOST', { required: false, defaultValue: '' }),
 };
 
 

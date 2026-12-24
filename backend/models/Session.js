@@ -2,6 +2,13 @@
 
 const mongoose = require('mongoose');
 
+const codingTestCaseSchema = new mongoose.Schema({
+  stdin:          { type: String, default: '' },
+  expectedOutput: { type: String, required: true },
+  explanation:    { type: String, trim: true },
+  isHidden:       { type: Boolean, default: false },
+}, { _id: false });
+
 const questionSchema = new mongoose.Schema({
   text:             { type: String, required: true, trim: true },
   type:             { type: String, enum: ['technical', 'behavioral', 'system-design'], required: true },
@@ -9,6 +16,18 @@ const questionSchema = new mongoose.Schema({
   orderIndex:       { type: Number, required: true },
   difficulty:       { type: String, enum: ['easy', 'medium', 'hard'] },
   isCodingQuestion: { type: Boolean, default: false },
+  codingMeta: {
+    title:        { type: String, trim: true },
+    inputFormat:  { type: String, trim: true },
+    outputFormat: { type: String, trim: true },
+    constraints:  { type: String, trim: true },
+    starterCode: {
+      javascript: { type: String },
+      python:     { type: String },
+      java:       { type: String },
+    },
+    testCases: [codingTestCaseSchema],
+  },
 }, { _id: false });
 
 const answerSchema = new mongoose.Schema({

@@ -12,6 +12,7 @@ import {
   AlertCircle,
   RotateCcw,
   TrendingUp,
+  Code2,
 } from 'lucide-react';
 import useInterview from '../hooks/useInterview';
 import Button from '../components/ui/Button';
@@ -89,6 +90,7 @@ const Setup = () => {
     difficulty: 'medium',
     questionCount: 5,
     mode: 'static',
+    includeCoding: false,
   });
   const [errors, setErrors] = useState({});
   const [showCompanySuggestions, setShowCompanySuggestions] = useState(false);
@@ -416,6 +418,50 @@ const Setup = () => {
                 />
               </button>
             </div>
+
+            {/* Coding Round Toggle */}
+            <div className="flex items-start justify-between gap-4 p-4 rounded-xl bg-base border border-border">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Code2 size={14} className="text-accent" />
+                  <span className="text-xs font-semibold text-text-primary uppercase tracking-wider">
+                    Coding Round
+                  </span>
+                  <Badge variant={form.includeCoding ? 'accent' : 'default'}>
+                    {form.includeCoding ? 'Monaco + Judge0' : 'Optional'}
+                  </Badge>
+                </div>
+                <p className="text-xs text-text-muted leading-relaxed">
+                  {form.includeCoding
+                    ? 'Interactive Monaco code editor supporting JavaScript, Python & Java with live Judge0 test execution and AI code review.'
+                    : 'Turn on to practice live coding problems instead of Q&A prompts.'}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={form.includeCoding}
+                aria-label="Toggle coding round"
+                onClick={() =>
+                  setForm((p) => ({
+                    ...p,
+                    includeCoding: !p.includeCoding,
+                  }))
+                }
+                className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full border transition-colors duration-200 focus:outline-none ${
+                  form.includeCoding
+                    ? 'bg-accent border-accent'
+                    : 'bg-surface border-border-strong'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                    form.includeCoding ? 'translate-x-5' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
           </Card>
         </div>
 
@@ -441,6 +487,9 @@ const Setup = () => {
                 {form.mode === 'adaptive' && (
                   <Badge variant="accent">Adaptive</Badge>
                 )}
+                {form.includeCoding && (
+                  <Badge variant="accent">Coding</Badge>
+                )}
               </div>
             </div>
 
@@ -462,10 +511,14 @@ const Setup = () => {
             <div className="space-y-2.5">
               <p className="text-xs font-semibold text-text-primary">What&apos;s included</p>
               {[
-                form.mode === 'adaptive'
+                form.includeCoding
+                  ? 'Monaco Editor (JS, Python, Java) + Judge0 tests'
+                  : form.mode === 'adaptive'
                   ? 'Real-time adaptive difficulty (step up ≥ 8, down < 5)'
                   : 'RAG-contextualized company & role prompts',
-                'Voice speech-to-text or typed answers',
+                form.includeCoding
+                  ? 'AI review on correctness, readability & complexity'
+                  : 'Voice speech-to-text or typed answers',
                 '4-dimension AI evaluation after each answer',
               ].map((item) => (
                 <div key={item} className="flex items-center gap-2 text-xs text-text-muted">

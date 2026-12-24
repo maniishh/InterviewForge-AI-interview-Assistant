@@ -354,6 +354,119 @@ Generate one targeted follow-up question addressing the gaps above.`;
     { role: 'user', content: userPrompt },
   ];
 },
+
+buildCodingQuestionsPrompt({
+  company,
+  jobRole,
+  difficulty = 'medium',
+  count = 3,
+  previousQuestions = [],
+}) {
+  const style = getCompanyStyle(company);
+  const config = DIFFICULTY_CONFIG[difficulty] || DIFFICULTY_CONFIG.medium;
+
+  const previousSection = previousQuestions.length > 0
+    ? `\nPREVIOUSLY ASKED CODING PROBLEMS (do NOT repeat these):
+${previousQuestions.map((q, i) => `${i + 1}. ${q.codingMeta?.title || q.text}`).join('\n')}\n`
+    : '';
+
+  const systemPrompt = `You are a senior ${jobRole} interviewer at ${company} designing a live coding round.
+
+COMPANY CONTEXT:
+${company} interviews focus on: ${style.focus}
+${previousSection}
+DIFFICULTY: ${config.label}
+Target experience: ${config.experience}
+Coding depth: ${config.codeDepth}
+
+TASK: Generate exactly ${count} algorithmic coding problem(s) that read inputs from standard input (stdin) and print the answer to standard output (stdout).
+For EVERY problem include:
+- title: short problem title
+- text: clear problem statement with 1–2 concrete examples
+- category: algorithm topic (e.g. "Arrays & Hashing", "Graphs", "Dynamic Programming")
+- inputFormat & outputFormat & constraints
+- starterCode for ALL 3 languages reading stdin and printing stdout:
+  * javascript (Node.js using require('fs').readFileSync(0, 'utf8'))
+  * python (Python 3 using sys.stdin.read())
+  * java (public class Main with Scanner/BufferedReader reading System.in)
+- testCases: 3 to 4 exact test cases (stdin string, exact trimmed expectedOutput string, brief explanation, and isHidden: false for first 2 and true for remaining edge cases).
+
+CRITICAL: Verify every test case's expectedOutput matches the problem specification and outputFormat exactly.
+Respond with ONLY valid JSON:
+{
+  "questions": [
+    {
+      "title": "...",
+      "text": "...",
+      "category": "...",
+      "inputFormat": "...",
+      "outputFormat": "...",
+      "constraints": "...",
+      "starterCode": {
+        "javascript": "...",
+        "python": "...",
+        "java": "..."
+      },
+      "testCases": [
+        { "stdin": "...", "expectedOutput": "...", "explanation": "...", "isHidden": false }
+      ]
+    }
+  ]
+}`;
+
+  const userPrompt = `Generate ${count} ${difficulty} coding interview problem(s) for ${jobRole} at ${company}. Return only JSON.`;
+
+  return [
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: userPrompt },
+  ];
+},
+
+buildCodeEvaluationPrompt({ question, language, code, testResults, company, jobRole }) {
+  const summaryLines = (testResults?.results || [])
+    .map(
+      (r, idx) =>
+        `Test ${idx + 1}${r.isHidden ? ' (hidden)' : ''}: ${r.passed ? 'PASSED' : `FAILED (${r.status})`}${
+          r.compileOutput ? ` | Compile error: ${r.compileOutput.slice(0, 200)}` : ''
+        }${r.stderr ? ` | Stderr: ${r.stderr.slice(0, 200)}` : ''}`
+    )
+    .join('\n');
+
+  const systemPrompt = `You are a senior ${jobRole} interviewer at ${company} evaluating a candidate's coding submission.
+
+PROBLEM: ${question.codingMeta?.title || 'Coding Challenge'}
+"${question.text}"
+
+LANGUAGE: ${language}
+TEST EXECUTION RESULTS (${testResults?.testsPassed ?? 0}/${testResults?.testsTotal ?? 0} passed):
+${summaryLines || 'No test execution details.'}
+
+RUBRIC (0-10 each):
+- technicalScore: Correctness, passing test cases, edge cases, bug-free logic.
+- communicationScore: Code readability, variable naming, structure, clarity.
+- depthScore: Time & space complexity efficiency and algorithmic mastery.
+
+overallScore = (technicalScore * 0.4) + (communicationScore * 0.3) + (depthScore * 0.3)
+
+Respond with ONLY valid JSON:
+{
+  "technicalScore": <number 0-10>,
+  "communicationScore": <number 0-10>,
+  "depthScore": <number 0-10>,
+  "overallScore": <number 0-10>,
+  "feedback": "<2-3 sentence assessment referencing their code and test results>",
+  "strengths": "<specific code or algorithm strengths>",
+  "improvements": "<1-2 actionable improvements on edge cases, clarity, or complexity>",
+  "suggestedAnswer": "<brief optimal approach and time/space complexity outline>"
+}`;
+
+  const userPrompt = `Candidate's ${language} code:\n\`\`\`${language}\n${code}\n\`\`\`\n\nEvaluate this coding solution objectively and return only JSON.`;
+
+  return [
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: userPrompt },
+  ];
+},
 };
 
 module.exports = promptBuilder;

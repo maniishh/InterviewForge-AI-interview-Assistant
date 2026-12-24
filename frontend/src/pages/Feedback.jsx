@@ -15,6 +15,7 @@ import {
   Layers,
   CornerDownRight,
   TrendingUp,
+  Code2,
 } from 'lucide-react';
 import ScoreRing from '../components/ui/ScoreRing';
 import Card from '../components/ui/Card';
@@ -35,6 +36,15 @@ const derivePerformanceLabel = (score = 0) => {
   if (score >= 5) return 'Developing';
   if (score >= 3) return 'Needs Work';
   return 'Beginning';
+};
+
+const formatDurationSeconds = (seconds) => {
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0) return null;
+  const rounded = Math.round(seconds);
+  if (rounded < 60) return `${rounded}s`;
+  const mins = Math.floor(rounded / 60);
+  const secs = rounded % 60;
+  return `${mins}m ${secs}s`;
 };
 
 const FeedbackDetails = ({ evaluation }) => (
@@ -95,12 +105,13 @@ const FeedbackDetails = ({ evaluation }) => (
   </>
 );
 
-const QuestionAccordion = ({ question, answer, evaluation, followUp, index }) => {
+const QuestionAccordion = ({ question, answer, evaluation, followUp, codeSubmission, index }) => {
   const [open, setOpen] = useState(index === 0);
 
   const score = evaluation?.overallScore;
   const scoreBadge =
     score >= 7 ? 'tone-success' : score >= 5 ? 'tone-accent' : 'tone-danger';
+  const timeFormatted = formatDurationSeconds(answer?.timeTakenSeconds);
 
   return (
     <Card className="overflow-hidden">
@@ -115,10 +126,26 @@ const QuestionAccordion = ({ question, answer, evaluation, followUp, index }) =>
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold text-text-primary truncate">
-              {question.text}
+              {question.codingMeta?.title || question.text}
             </p>
             <div className="flex items-center gap-2 mt-1.5 flex-wrap">
               <Badge variant={question.type}>{question.type}</Badge>
+              {codeSubmission && (
+                <>
+                  <Badge variant="accent">
+                    <Code2 size={11} /> {codeSubmission.language}
+                  </Badge>
+                  <Badge
+                    variant={
+                      codeSubmission.testsPassed === codeSubmission.testsTotal
+                        ? 'success'
+                        : 'warning'
+                    }
+                  >
+                    {codeSubmission.testsPassed}/{codeSubmission.testsTotal} tests
+                  </Badge>
+                </>
+              )}
               {question.difficulty && (
                 <Badge
                   variant={
@@ -145,7 +172,13 @@ const QuestionAccordion = ({ question, answer, evaluation, followUp, index }) =>
           </div>
         </div>
 
-        <div className="flex items-center gap-3 ml-4 flex-shrink-0">
+        <div className="flex items-center gap-2.5 sm:gap-3 ml-4 flex-shrink-0">
+          {timeFormatted && (
+            <span className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-base border border-border font-mono text-xs text-text-muted">
+              <Clock size={12} className="text-accent" />
+              {timeFormatted}
+            </span>
+          )}
           {evaluation && (
             <span className={`px-2.5 py-1 rounded-lg border font-mono font-bold text-xs ${scoreBadge}`}>
               {evaluation.overallScore?.toFixed(1)}/10
@@ -162,12 +195,36 @@ const QuestionAccordion = ({ question, answer, evaluation, followUp, index }) =>
       {open && (
         <div className="border-t border-border bg-base/70 p-5 space-y-5 animate-fade-in">
           <div>
-            <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-2">
-              Your Answer
-            </p>
-            <div className="text-sm text-text-primary leading-relaxed bg-surface rounded-xl px-4 py-3 border border-border">
-              {answer?.text || <span className="text-text-muted italic">No answer provided</span>}
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
+                Your Answer
+              </p>
+              {timeFormatted && (
+                <span className="inline-flex items-center gap-1 text-xs font-mono text-text-muted">
+                  <Clock size={12} className="text-accent" />
+                  Time spent: <strong className="text-text-primary">{timeFormatted}</strong>
+                </span>
+              )}
             </div>
+            {codeSubmission ? (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-mono uppercase text-accent font-semibold">
+                    {codeSubmission.language}
+                  </span>
+                  <span className="font-mono text-text-muted">
+                    Judge0 Tests: <strong className="text-text-primary">{codeSubmission.testsPassed}/{codeSubmission.testsTotal}</strong> passed
+                  </span>
+                </div>
+                <pre className="text-xs font-mono text-text-primary leading-relaxed bg-surface rounded-xl px-4 py-3 border border-border overflow-x-auto whitespace-pre">
+                  {codeSubmission.code}
+                </pre>
+              </div>
+            ) : (
+              <div className="text-sm text-text-primary leading-relaxed bg-surface rounded-xl px-4 py-3 border border-border">
+                {answer?.text || <span className="text-text-muted italic">No answer provided</span>}
+              </div>
+            )}
           </div>
 
           {evaluation && <FeedbackDetails evaluation={evaluation} />}
@@ -261,6 +318,7 @@ const Feedback = () => {
   const resolvedDuration = durationMinutes ?? session?.storedDurationMinutes;
   const evaluations = session?.evaluations || [];
   const followUps = session?.followUps || [];
+  const codeSubmissions = session?.codeSubmissions || [];
 
   const keyStrengths = evaluations.map((e) => e.strengths).filter(Boolean);
   const keyImprovements = evaluations.map((e) => e.improvements).filter(Boolean);
@@ -282,6 +340,11 @@ const Feedback = () => {
               {session?.mode === 'adaptive' && (
                 <Badge variant="accent">
                   <TrendingUp size={11} /> Adaptive
+                </Badge>
+              )}
+              {codeSubmissions.length > 0 && (
+                <Badge variant="accent">
+                  <Code2 size={11} /> Coding Round
                 </Badge>
               )}
             </div>
@@ -455,6 +518,7 @@ const Feedback = () => {
               answer={session?.answers?.find((a) => a.questionIndex === i)}
               evaluation={session?.evaluations?.find((e) => e.questionIndex === i)}
               followUp={followUps.find((f) => f.questionIndex === i)}
+              codeSubmission={codeSubmissions.find((c) => c.questionIndex === i)}
             />
           ))}
         </div>
