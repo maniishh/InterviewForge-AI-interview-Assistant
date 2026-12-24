@@ -10,6 +10,7 @@ import {
   Flag,
   ArrowLeft,
   Sparkles,
+  RotateCcw,
 } from 'lucide-react';
 import useInterview from '../hooks/useInterview';
 import Card from '../components/ui/Card';
@@ -45,6 +46,7 @@ const Interview = () => {
     currentIndex,
     currentQuestion,
     currentAnswer,
+    currentDraft,
     currentEvaluation,
     isLastQuestion,
     answeredCount,
@@ -52,7 +54,9 @@ const Interview = () => {
     progress,
     isSubmitting,
     isCompleting,
+    submitError,
     submitAnswer,
+    updateDraftAnswer,
     goToNext,
     goToPrev,
     completeInterview,
@@ -162,14 +166,41 @@ const Interview = () => {
           </div>
         </Card>
 
-        <Card className="p-6 animate-slide-up">
+        <Card className="p-6 animate-slide-up space-y-4">
           <VoiceAnswerInput
             onAnswer={handleAnswer}
+            onDraftChange={updateDraftAnswer}
             isSubmitting={isSubmitting}
             questionIndex={currentIndex}
             disabled={submitted}
-            initialAnswer={currentAnswer}
+            initialAnswer={currentAnswer || currentDraft}
           />
+
+          {submitError && !submitted && (
+            <div
+              role="alert"
+              className="p-4 rounded-xl border tone-danger flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in"
+            >
+              <div className="flex items-start gap-2.5">
+                <AlertCircle size={16} className="flex-shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-xs font-semibold">Evaluation failed — your answer was preserved</p>
+                  <p className="text-xs opacity-90 mt-0.5">{submitError}</p>
+                </div>
+              </div>
+
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                onClick={() => handleAnswer(currentDraft)}
+                disabled={isSubmitting || !currentDraft?.trim()}
+                leftIcon={<RotateCcw size={13} />}
+              >
+                Retry
+              </Button>
+            </div>
+          )}
         </Card>
 
         {currentEvaluation && (

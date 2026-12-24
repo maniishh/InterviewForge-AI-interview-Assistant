@@ -62,4 +62,12 @@ const loginSchema = Joi.object({
   }),
 });
 
-module.exports = { registerSchema, loginSchema };
+const updatePasswordSchema = Joi.object({
+  currentPassword: Joi.string().required().messages({
+    'any.required': 'Current password is required',
+    'string.empty': 'Current password cannot be empty',
+  }),
+  newPassword: passwordField,
+});
+
+module.exports = { registerSchema, loginSchema, updatePasswordSchema };

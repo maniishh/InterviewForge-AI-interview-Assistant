@@ -2,6 +2,8 @@
 
 const AppError = require('./AppError');
 
+const VALID_QUESTION_TYPES = ['technical', 'behavioral', 'system-design'];
+
 const responseParser = {
   extractJSON(rawText) {
     if (!rawText || typeof rawText !== 'string') {
@@ -15,12 +17,12 @@ const responseParser = {
       .replace(/\s*```\s*$/i, '')
       .trim();
 
-    // Fast path: try parsing directly
     try {
       return JSON.parse(text);
-    } catch (_) {}
+    } catch (_) {
+      // Fall through to extract inner JSON boundaries
+    }
 
-    // Identify whether the JSON root is an Object or an Array
     const firstObj = text.indexOf('{');
     const firstArr = text.indexOf('[');
 
@@ -51,97 +53,112 @@ const responseParser = {
   parseQuestions(rawText) {
     const parsed = this.extractJSON(rawText);
 
-    let questions = Array.isArray(parsed) ? parsed : parsed.questions;
+    const questions = Array.isArray(parsed) ? parsed : parsed?.questions;
 
     if (!Array.isArray(questions) || questions.length === 0) {
       throw AppError.internal('AI did not return a valid questions array');
     }
 
-    const validTypes = ['technical', 'behavioral', 'system-design'];
-
-    return questions.map((q, index) => ({
-      text:
-        typeof q.text === 'string' && q.text.trim()
-          ? q.text.trim()
-          : `Question ${index + 1}`,
-
-      type: validTypes.includes(q.type) ? q.type : 'technical',
-
-      category:
-        typeof q.category === 'string' && q.category.trim()
-          ? q.category.trim()
-          : 'General',
-
-      orderIndex:
-        typeof q.orderIndex === 'number'
-          ? q.orderIndex
-          : index,
-    }));
-  },
-parseEvaluation(rawText) {
-  const parsed = this.extractJSON(rawText);
-
-  const parseScore = (value, fallback = 5) => {
-    if (typeof value === 'number' && !isNaN(value)) {
-      return Math.round(Math.min(10, Math.max(0, value)) * 10) / 10;
-    }
-
-    if (typeof value === 'string') {
-      const match = value.match(/(\d+(?:\.\d+)?)/);
-      if (match) {
-        return Math.round(
-          Math.min(10, Math.max(0, parseFloat(match[1]))) * 10
-        ) / 10;
+    return questions.map((q, index) => {
+      if (!q || typeof q !== 'object') {
+        throw AppError.internal(`AI returned an invalid question entry at position ${index + 1}`);
       }
+
+      const text = typeof q.text === 'string' ? q.text.trim() : '';
+      if (!text) {
+        throw AppError.internal(`AI returned empty text for question ${index + 1}`);
+      }
+
+      const normalizedType =
+        typeof q.type === 'string'
+          ? q.type.trim().toLowerCase().replace(/[\s_]+/g, '-')
+          : '';
+      if (!VALID_QUESTION_TYPES.includes(normalizedType)) {
+        throw AppError.internal(`AI returned an invalid question type for question ${index + 1}`);
+      }
+
+      return {
+        text,
+        type: normalizedType,
+        category:
+          typeof q.category === 'string' && q.category.trim()
+            ? q.category.trim()
+            : 'General',
+        orderIndex:
+          typeof q.orderIndex === 'number' && Number.isFinite(q.orderIndex)
+            ? q.orderIndex
+            : index,
+      };
+    });
+  },
+
+  parseEvaluation(rawText) {
+    const parsed = this.extractJSON(rawText);
+
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw AppError.internal('AI returned an invalid evaluation payload');
     }
 
+    const parseScore = (value, fieldName) => {
+      let num = NaN;
+
+      if (typeof value === 'number') {
+        num = value;
+      } else if (typeof value === 'string') {
+        const trimmed = value.trim();
+        const match = trimmed.match(/^(\d+(?:\.\d+)?)(?:\s*\/\s*10)?$/);
+        if (match) {
+          num = parseFloat(match[1]);
+        }
+      }
+
+      if (!Number.isFinite(num) || num < 0 || num > 10) {
+        throw AppError.internal(`AI evaluation returned an invalid or missing ${fieldName}`);
+      }
+
+      return Math.round(num * 10) / 10;
+    };
+
+    const technicalScore = parseScore(parsed.technicalScore, 'technicalScore');
+    const communicationScore = parseScore(parsed.communicationScore, 'communicationScore');
+    const depthScore = parseScore(parsed.depthScore, 'depthScore');
+
+    const feedback = this._safeString(parsed.feedback);
+    if (!feedback) {
+      throw AppError.internal('AI evaluation did not include feedback');
+    }
+
+    const overallScore =
+      Math.round(
+        (technicalScore * 0.4 + communicationScore * 0.3 + depthScore * 0.3) * 10
+      ) / 10;
+
+    return {
+      technicalScore,
+      communicationScore,
+      depthScore,
+      overallScore,
+      feedback,
+      strengths: this._safeString(parsed.strengths),
+      improvements: this._safeString(parsed.improvements),
+      suggestedAnswer: this._safeString(parsed.suggestedAnswer),
+      evaluatedAt: new Date(),
+    };
+  },
+
+  _safeString(val, fallback = '') {
+    if (typeof val === 'string' && val.trim().length > 0) {
+      return val.trim();
+    }
+    if (Array.isArray(val)) {
+      const joined = val
+        .map((item) => (typeof item === 'string' ? item.trim() : ''))
+        .filter(Boolean)
+        .join('\n');
+      return joined || fallback;
+    }
     return fallback;
-  };
-
-  const technicalScore = parseScore(parsed.technicalScore, 5);
-  const communicationScore = parseScore(parsed.communicationScore, 5);
-  const depthScore = parseScore(parsed.depthScore, 5);
-
-  const overallScore = Math.round(
-    (technicalScore * 0.4 +
-      communicationScore * 0.3 +
-      depthScore * 0.3) * 10
-  ) / 10;
-
-  return {
-    technicalScore,
-    communicationScore,
-    depthScore,
-    overallScore,
-    feedback: this._safeString(
-      parsed.feedback,
-      'The answer was evaluated by AI.'
-    ),
-    strengths: this._safeString(
-      parsed.strengths,
-      'Some relevant points were made.'
-    ),
-    improvements: this._safeString(
-      parsed.improvements,
-      'Focus on depth and specific examples.'
-    ),
-    suggestedAnswer: this._safeString(
-      parsed.suggestedAnswer,
-      'Not provided.'
-    ),
-    evaluatedAt: new Date(),
-  };
-},
-
-_safeString(val, fallback = '') {
-  if (typeof val === 'string' && val.trim().length > 0) {
-    return val.trim();
-  }
-  if (Array.isArray(val)) {
-    return val.join('\n');
-  }
-  return fallback;
-},
+  },
 };
 
 module.exports = responseParser;

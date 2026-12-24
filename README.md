@@ -671,3 +671,62 @@ Personalized Roadmap
 ```
 
 The current implementation focuses on delivering the core interview, AI evaluation, RAG, analytics, voice-input, and roadmap workflows while maintaining clear extension points for distributed processing, caching, real-time communication, and horizontal scaling.
+
+---
+
+# Running with Docker
+
+InterviewForge includes Docker and Docker Compose configuration to run **MongoDB**, the **Express backend**, and the **React + Nginx frontend** together.
+
+## Prerequisites
+
+1. Install **Docker** and **Docker Compose** (v2).
+2. Ensure `backend/.env` exists (copy from `backend/.env.example` if needed) and configure your runtime secrets (`JWT_SECRET`, `AI_PROVIDER`, `GEMINI_API_KEY` or `OPENAI_API_KEY`, and optional `PINECONE_API_KEY` / `USE_RAG` / `USE_AI_MOCK`).
+   - Do **not** bake secrets into images; `backend/.dockerignore` and `frontend/.dockerignore` exclude `.env*` files from build contexts, and `docker-compose.yml` injects `backend/.env` at container runtime.
+   - Inside Docker, `docker-compose.yml` automatically overrides `MONGODB_URI` to `mongodb://mongodb:27017/interviewforge` so the backend connects to the `mongodb` container over the `interviewforge-net` bridge network.
+
+## Commands
+
+### Build and start all services
+
+```bash
+docker compose up --build
+```
+
+Run in detached (background) mode:
+
+```bash
+docker compose up --build -d
+```
+
+### Access the application
+
+- **Frontend**: http://localhost:5173
+- **Backend API**: http://localhost:5000/api/v1/health
+- **MongoDB**: `localhost:27017` (persisted in the `mongodb_data` Docker volume)
+
+### View logs and container status
+
+```bash
+docker compose ps
+docker compose logs -f
+```
+
+### Stop containers (preserving MongoDB data)
+
+```bash
+docker compose down
+```
+
+### Stop containers and delete the MongoDB volume
+
+```bash
+docker compose down -v
+```
+
+### Rebuild after code changes
+
+```bash
+docker compose build --no-cache
+docker compose up -d
+```

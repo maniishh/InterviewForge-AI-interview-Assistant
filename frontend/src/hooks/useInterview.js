@@ -4,130 +4,171 @@ import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import api from '../api/axiosInstance';
 
-/*
- * WHY sessionStorage?
- * useInterview state lives in React memory.
- * When React navigates to /interview, Setup unmounts → state is lost.
- * sessionStorage persists across page navigations within the same tab.
- * It's cleared when the tab closes — perfect for a single interview session.
- */
-
 const STORAGE_KEY = 'interviewforge_session';
 
 const saveToStorage = (data) => {
   try {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-  } catch {}
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
 };
 
 const loadFromStorage = () => {
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
     return raw ? JSON.parse(raw) : null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 };
 
 const clearStorage = () => {
-  try { sessionStorage.removeItem(STORAGE_KEY); } catch {}
+  try {
+    sessionStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
 };
 
 const useInterview = () => {
   const navigate = useNavigate();
 
-  // Load from sessionStorage on first render
   const saved = loadFromStorage();
 
-  const [sessionId,    setSessionId]    = useState(saved?.sessionId    || null);
-  const [questions,    setQuestions]    = useState(saved?.questions    || []);
+  const [sessionId, setSessionId] = useState(saved?.sessionId || null);
+  const [questions, setQuestions] = useState(saved?.questions || []);
   const [currentIndex, setCurrentIndex] = useState(saved?.currentIndex || 0);
-  const [answers,      setAnswers]      = useState(saved?.answers      || {});
-  const [evaluations,  setEvaluations]  = useState(saved?.evaluations  || {});
-  const [sessionResult,setSessionResult]= useState(null);
-  const [isStarting,   setIsStarting]   = useState(false);
+  const [answers, setAnswers] = useState(saved?.answers || {});
+  const [draftAnswers, setDraftAnswers] = useState(saved?.draftAnswers || {});
+  const [evaluations, setEvaluations] = useState(saved?.evaluations || {});
+  const [sessionResult, setSessionResult] = useState(null);
+  const [isStarting, setIsStarting] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
+  const [startError, setStartError] = useState('');
+  const [submitError, setSubmitError] = useState('');
 
-  // Persist to sessionStorage whenever key state changes
   useEffect(() => {
     if (sessionId) {
-      saveToStorage({ sessionId, questions, currentIndex, answers, evaluations });
+      saveToStorage({
+        sessionId,
+        questions,
+        currentIndex,
+        answers,
+        draftAnswers,
+        evaluations,
+      });
     }
-  }, [sessionId, questions, currentIndex, answers, evaluations]);
+  }, [sessionId, questions, currentIndex, answers, draftAnswers, evaluations]);
 
-  // ── START INTERVIEW ──────────────────────────────────────────────────────
-  const startInterview = useCallback(async ({ company, jobRole, difficulty, questionCount }) => {
-    setIsStarting(true);
-    try {
-      const { data } = await api.post('/interviews/start', {
-        company, jobRole, difficulty, questionCount,
-      });
+  const clearStartError = useCallback(() => setStartError(''), []);
+  const clearSubmitError = useCallback(() => setSubmitError(''), []);
 
-      const { sessionId: id, questions: qs } = data.data;
+  const updateDraftAnswer = useCallback(
+    (text) => {
+      setDraftAnswers((prev) => ({ ...prev, [currentIndex]: text }));
+    },
+    [currentIndex]
+  );
 
-      // Clear old session first
-      clearStorage();
+  const startInterview = useCallback(
+    async ({ company, jobRole, difficulty, questionCount }) => {
+      setIsStarting(true);
+      setStartError('');
+      try {
+        const { data } = await api.post('/interviews/start', {
+          company,
+          jobRole,
+          difficulty,
+          questionCount,
+        });
 
-      setSessionId(id);
-      setQuestions(qs);
-      setCurrentIndex(0);
-      setAnswers({});
-      setEvaluations({});
+        const { sessionId: id, questions: qs } = data.data;
 
-      // Save immediately before navigating
-      saveToStorage({ sessionId: id, questions: qs, currentIndex: 0, answers: {}, evaluations: {} });
+        clearStorage();
 
-      toast.success(`Interview started — ${qs.length} questions ready`);
-      navigate('/interview');
-    } catch (error) {
-      toast.error(error.message);
-    } finally {
-      setIsStarting(false);
-    }
-  }, [navigate]);
+        setSessionId(id);
+        setQuestions(qs);
+        setCurrentIndex(0);
+        setAnswers({});
+        setDraftAnswers({});
+        setEvaluations({});
+        setSubmitError('');
 
-  // ── SUBMIT ANSWER ────────────────────────────────────────────────────────
-  const submitAnswer = useCallback(async (answerText) => {
-    if (!sessionId) return null;
+        saveToStorage({
+          sessionId: id,
+          questions: qs,
+          currentIndex: 0,
+          answers: {},
+          draftAnswers: {},
+          evaluations: {},
+        });
 
-    setIsSubmitting(true);
-    try {
-      const { data } = await api.post(`/interviews/${sessionId}/submit`, {
-        questionIndex: currentIndex,
-        answerText,
-      });
+        toast.success(`Interview started — ${qs.length} questions ready`);
+        navigate('/interview');
+        return true;
+      } catch (error) {
+        const message =
+          error.message || 'Failed to generate interview questions. Please try again.';
+        setStartError(message);
+        toast.error(message);
+        return false;
+      } finally {
+        setIsStarting(false);
+      }
+    },
+    [navigate]
+  );
 
-      const { evaluation } = data.data;
+  const submitAnswer = useCallback(
+    async (answerText) => {
+      if (!sessionId) return null;
 
-      setAnswers(prev => {
-        const updated = { ...prev, [currentIndex]: answerText };
-        return updated;
-      });
+      const trimmed = typeof answerText === 'string' ? answerText.trim() : '';
+      if (!trimmed) return null;
 
-      setEvaluations(prev => {
-        const updated = { ...prev, [currentIndex]: evaluation };
-        return updated;
-      });
+      setIsSubmitting(true);
+      setSubmitError('');
+      setDraftAnswers((prev) => ({ ...prev, [currentIndex]: answerText }));
 
-      toast.success(`Score: ${evaluation.overallScore}/10`);
-      return evaluation;
-    } catch (error) {
-      toast.error(error.message);
-      return null;
-    } finally {
-      setIsSubmitting(false);
-    }
-  }, [sessionId, currentIndex]);
+      try {
+        const { data } = await api.post(`/interviews/${sessionId}/submit`, {
+          questionIndex: currentIndex,
+          answerText: trimmed,
+        });
 
-  // ── NAVIGATE ─────────────────────────────────────────────────────────────
+        const { evaluation } = data.data;
+
+        setAnswers((prev) => ({ ...prev, [currentIndex]: trimmed }));
+        setEvaluations((prev) => ({ ...prev, [currentIndex]: evaluation }));
+        setSubmitError('');
+
+        toast.success(`Score: ${evaluation.overallScore}/10`);
+        return evaluation;
+      } catch (error) {
+        const message =
+          error.message || 'Failed to evaluate your answer. Please retry.';
+        setSubmitError(message);
+        toast.error(message);
+        return null;
+      } finally {
+        setIsSubmitting(false);
+      }
+    },
+    [sessionId, currentIndex]
+  );
+
   const goToNext = useCallback(() => {
-    setCurrentIndex(i => Math.min(i + 1, questions.length - 1));
+    setSubmitError('');
+    setCurrentIndex((i) => Math.min(i + 1, questions.length - 1));
   }, [questions.length]);
 
   const goToPrev = useCallback(() => {
-    setCurrentIndex(i => Math.max(i - 1, 0));
+    setSubmitError('');
+    setCurrentIndex((i) => Math.max(i - 1, 0));
   }, []);
 
-  // ── COMPLETE ─────────────────────────────────────────────────────────────
   const completeInterview = useCallback(async () => {
     if (!sessionId) return;
 
@@ -135,7 +176,7 @@ const useInterview = () => {
     try {
       const { data } = await api.post(`/interviews/${sessionId}/complete`);
       setSessionResult(data.data);
-      clearStorage();  // Clear session after completion
+      clearStorage();
       toast.success('Interview complete!');
       navigate('/feedback', { state: { result: data.data, sessionId } });
     } catch (error) {
@@ -145,21 +186,44 @@ const useInterview = () => {
     }
   }, [sessionId, navigate]);
 
-  // ── DERIVED STATE ─────────────────────────────────────────────────────────
-  const currentQuestion   = questions[currentIndex] || null;
-  const isLastQuestion    = currentIndex === questions.length - 1;
-  const currentAnswer     = answers[currentIndex]     || '';
+  const currentQuestion = questions[currentIndex] || null;
+  const isLastQuestion = currentIndex === questions.length - 1;
+  const currentAnswer = answers[currentIndex] || '';
+  const currentDraft = draftAnswers[currentIndex] ?? currentAnswer;
   const currentEvaluation = evaluations[currentIndex] || null;
-  const answeredCount     = Object.keys(answers).length;
-  const allAnswered       = answeredCount === questions.length && questions.length > 0;
-  const progress          = questions.length > 0 ? (answeredCount / questions.length) * 100 : 0;
+  const answeredCount = Object.keys(answers).length;
+  const allAnswered = answeredCount === questions.length && questions.length > 0;
+  const progress = questions.length > 0 ? (answeredCount / questions.length) * 100 : 0;
 
   return {
-    sessionId, questions, currentIndex, answers, evaluations,
-    sessionResult, isStarting, isSubmitting, isCompleting,
-    currentQuestion, isLastQuestion, currentAnswer,
-    currentEvaluation, answeredCount, allAnswered, progress,
-    startInterview, submitAnswer, goToNext, goToPrev, completeInterview,
+    sessionId,
+    questions,
+    currentIndex,
+    answers,
+    draftAnswers,
+    evaluations,
+    sessionResult,
+    isStarting,
+    isSubmitting,
+    isCompleting,
+    startError,
+    submitError,
+    currentQuestion,
+    isLastQuestion,
+    currentAnswer,
+    currentDraft,
+    currentEvaluation,
+    answeredCount,
+    allAnswered,
+    progress,
+    startInterview,
+    submitAnswer,
+    updateDraftAnswer,
+    clearStartError,
+    clearSubmitError,
+    goToNext,
+    goToPrev,
+    completeInterview,
   };
 };
 
