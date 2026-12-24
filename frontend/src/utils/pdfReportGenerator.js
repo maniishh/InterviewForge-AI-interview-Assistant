@@ -256,6 +256,16 @@ export const buildInterviewReportPdf = (reportInput) => {
       );
     } else {
       writeLabeledField('Your Answer', answer?.text || 'No answer provided');
+      if (answer?.inputMode === 'voice' && answer?.voiceMetrics) {
+        const vm = answer.voiceMetrics;
+        writeWrapped(
+          `Voice Delivery -> Words/Min: ${vm.wordsPerMinute ?? 0} WPM | Filler Words: ${
+            vm.fillerWordCount ?? 0
+          } | Long Pauses: ${vm.longPauses ?? 0}`,
+          { fontSize: 9, fontStyle: 'bold', color: [71, 85, 105], indent: 2, lineHeight: 4.5 }
+        );
+        y += 1.5;
+      }
     }
 
     if (evaluation) {
@@ -297,6 +307,16 @@ export const buildInterviewReportPdf = (reportInput) => {
         followUp.answerText || 'No follow-up answer provided',
         { indent: 4 }
       );
+      if (followUp.inputMode === 'voice' && followUp.voiceMetrics) {
+        const vm = followUp.voiceMetrics;
+        writeWrapped(
+          `Follow-Up Voice Delivery -> Words/Min: ${vm.wordsPerMinute ?? 0} WPM | Filler Words: ${
+            vm.fillerWordCount ?? 0
+          } | Long Pauses: ${vm.longPauses ?? 0}`,
+          { fontSize: 9, fontStyle: 'bold', color: [71, 85, 105], indent: 6, lineHeight: 4.5 }
+        );
+        y += 1.5;
+      }
       if (followUp.evaluation) {
         writeLabeledField(
           `Follow-Up Feedback (${formatScore(followUp.evaluation.overallScore)})`,

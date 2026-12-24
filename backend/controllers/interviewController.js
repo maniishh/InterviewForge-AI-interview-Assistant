@@ -4,6 +4,7 @@ const Session = require('../models/Session');
 const aiService = require('../services/aiService');
 const judge0Service = require('../services/judge0Service');
 const resumeService = require('../services/resumeService');
+const { calculateVoiceMetrics } = require('../utils/voiceMetrics');
 const asyncHandler = require('../utils/asyncHandler');
 const AppError = require('../utils/AppError');
 
@@ -202,7 +203,13 @@ exports.startInterview = asyncHandler(async (req, res) => {
 
 exports.submitAnswer = asyncHandler(async (req, res) => {
   const { id: sessionId } = req.params;
-  const { questionIndex, answerText, timeTakenSeconds } = req.body;
+  const {
+    questionIndex,
+    answerText,
+    timeTakenSeconds,
+    inputMode = 'text',
+    voiceMetrics,
+  } = req.body;
 
   const session = await Session.findOne({
     _id: sessionId,
@@ -280,12 +287,23 @@ exports.submitAnswer = asyncHandler(async (req, res) => {
       ? Math.max(0, Math.round(timeTakenSeconds))
       : undefined;
 
+  const isVoice = inputMode === 'voice';
+  const computedVoiceMetrics = isVoice
+    ? calculateVoiceMetrics({
+        text: answerText,
+        durationSeconds: voiceMetrics?.durationSeconds ?? normalizedTime ?? 0,
+        longPauses: voiceMetrics?.longPauses ?? 0,
+      })
+    : undefined;
+
   const pushPayload = {
     answers: {
       text:        answerText,
       questionIndex,
       submittedAt: new Date(),
+      inputMode:   isVoice ? 'voice' : 'text',
       ...(normalizedTime !== undefined ? { timeTakenSeconds: normalizedTime } : {}),
+      ...(computedVoiceMetrics ? { voiceMetrics: computedVoiceMetrics } : {}),
     },
     evaluations: {
       ...evaluation,
@@ -378,7 +396,9 @@ exports.submitAnswer = asyncHandler(async (req, res) => {
     success: true,
     data: {
       questionIndex,
+      inputMode: isVoice ? 'voice' : 'text',
       ...(normalizedTime !== undefined ? { timeTakenSeconds: normalizedTime } : {}),
+      ...(computedVoiceMetrics ? { voiceMetrics: computedVoiceMetrics } : {}),
       evaluation: formatEvaluation(evaluation),
       followUp: followUpEntry
         ? {
@@ -714,7 +734,13 @@ exports.submitCode = asyncHandler(async (req, res) => {
 
 exports.submitFollowUp = asyncHandler(async (req, res) => {
   const { id: sessionId } = req.params;
-  const { questionIndex, answerText } = req.body;
+  const {
+    questionIndex,
+    answerText,
+    timeTakenSeconds,
+    inputMode = 'text',
+    voiceMetrics,
+  } = req.body;
 
   const session = await Session.findOne({
     _id: sessionId,
@@ -761,6 +787,20 @@ exports.submitFollowUp = asyncHandler(async (req, res) => {
     jobRole: session.jobRole,
   });
 
+  const normalizedFollowUpTime =
+    typeof timeTakenSeconds === 'number' && Number.isFinite(timeTakenSeconds)
+      ? Math.max(0, Math.round(timeTakenSeconds))
+      : undefined;
+
+  const isVoiceFollowUp = inputMode === 'voice';
+  const computedFollowUpMetrics = isVoiceFollowUp
+    ? calculateVoiceMetrics({
+        text: answerText,
+        durationSeconds: voiceMetrics?.durationSeconds ?? normalizedFollowUpTime ?? 0,
+        longPauses: voiceMetrics?.longPauses ?? 0,
+      })
+    : undefined;
+
   const updatedSession = await Session.findOneAndUpdate(
     {
       _id: sessionId,
@@ -777,6 +817,10 @@ exports.submitFollowUp = asyncHandler(async (req, res) => {
     {
       $set: {
         'followUps.$.answerText': answerText,
+        'followUps.$.inputMode': isVoiceFollowUp ? 'voice' : 'text',
+        ...(computedFollowUpMetrics
+          ? { 'followUps.$.voiceMetrics': computedFollowUpMetrics }
+          : {}),
         'followUps.$.evaluation': {
           ...evaluation,
           questionIndex,
@@ -808,7 +852,9 @@ exports.submitFollowUp = asyncHandler(async (req, res) => {
     success: true,
     data: {
       questionIndex,
-      ...(normalizedTime !== undefined ? { timeTakenSeconds: normalizedTime } : {}),
+      inputMode: isVoiceFollowUp ? 'voice' : 'text',
+      ...(normalizedFollowUpTime !== undefined ? { timeTakenSeconds: normalizedFollowUpTime } : {}),
+      ...(computedFollowUpMetrics ? { voiceMetrics: computedFollowUpMetrics } : {}),
       evaluation: formatEvaluation(evaluation),
     },
     message: 'Follow-up answer submitted and evaluated successfully',

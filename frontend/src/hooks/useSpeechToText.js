@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
+import { LONG_PAUSE_THRESHOLD_MS } from '../utils/voiceMetrics';
 
 const getSpeechRecognition = () =>
   typeof window !== 'undefined'
@@ -9,6 +10,8 @@ const useSpeechToText = ({ language = 'en-US', continuous = true } = {}) => {
   const [transcript, setTranscript] = useState('');
   const [interimText, setInterimText] = useState('');
   const [isListening, setIsListening] = useState(false);
+  const [speakingSeconds, setSpeakingSeconds] = useState(0);
+  const [speechLongPauses, setSpeechLongPauses] = useState(0);
   const [isSupported] = useState(() => Boolean(getSpeechRecognition()));
   const [error, setError] = useState(() =>
     getSpeechRecognition()
@@ -19,6 +22,10 @@ const useSpeechToText = ({ language = 'en-US', continuous = true } = {}) => {
   const recognitionRef = useRef(null);
   const finalRef = useRef('');
   const isStoppingRef = useRef(false);
+  const activeSegmentStartRef = useRef(null);
+  const accumulatedMsRef = useRef(0);
+  const lastSpeechEventRef = useRef(null);
+  const speechPausesRef = useRef(0);
 
   const startListening = useCallback(() => {
     const SR = getSpeechRecognition();
@@ -26,6 +33,9 @@ const useSpeechToText = ({ language = 'en-US', continuous = true } = {}) => {
 
     setError('');
     isStoppingRef.current = false;
+    if (!activeSegmentStartRef.current) {
+      activeSegmentStartRef.current = Date.now();
+    }
 
     const recognition = new SR();
     recognitionRef.current = recognition;
@@ -37,16 +47,33 @@ const useSpeechToText = ({ language = 'en-US', continuous = true } = {}) => {
 
     recognition.onresult = (event) => {
       let interimTranscript = '';
+      let sawSpeech = false;
 
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const result = event.results[i];
+        const text = result[0]?.transcript || '';
+        if (text.trim()) {
+          sawSpeech = true;
+        }
 
         if (result.isFinal) {
-          finalRef.current += result[0].transcript + ' ';
+          finalRef.current += text + ' ';
           setTranscript(finalRef.current.trim());
         } else {
-          interimTranscript += result[0].transcript;
+          interimTranscript += text;
         }
+      }
+
+      if (sawSpeech) {
+        const now = Date.now();
+        if (
+          lastSpeechEventRef.current &&
+          now - lastSpeechEventRef.current >= LONG_PAUSE_THRESHOLD_MS
+        ) {
+          speechPausesRef.current += 1;
+          setSpeechLongPauses(speechPausesRef.current);
+        }
+        lastSpeechEventRef.current = now;
       }
 
       setInterimText(interimTranscript);
@@ -89,6 +116,12 @@ const useSpeechToText = ({ language = 'en-US', continuous = true } = {}) => {
   const stopListening = useCallback(() => {
     isStoppingRef.current = true;
 
+    if (activeSegmentStartRef.current) {
+      accumulatedMsRef.current += Math.max(0, Date.now() - activeSegmentStartRef.current);
+      activeSegmentStartRef.current = null;
+      setSpeakingSeconds(Math.max(1, Math.round(accumulatedMsRef.current / 1000)));
+    }
+
     if (recognitionRef.current) {
       recognitionRef.current.stop();
       recognitionRef.current = null;
@@ -100,8 +133,14 @@ const useSpeechToText = ({ language = 'en-US', continuous = true } = {}) => {
 
   const resetTranscript = useCallback(() => {
     finalRef.current = '';
+    activeSegmentStartRef.current = null;
+    accumulatedMsRef.current = 0;
+    lastSpeechEventRef.current = null;
+    speechPausesRef.current = 0;
     setTranscript('');
     setInterimText('');
+    setSpeakingSeconds(0);
+    setSpeechLongPauses(0);
   }, []);
 
   useEffect(() => {
@@ -118,6 +157,8 @@ const useSpeechToText = ({ language = 'en-US', continuous = true } = {}) => {
     transcript,
     interimText,
     isListening,
+    speakingSeconds,
+    speechLongPauses,
     isSupported,
     error,
     startListening,

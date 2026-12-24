@@ -30,11 +30,20 @@ const questionSchema = new mongoose.Schema({
   },
 }, { _id: false });
 
+const voiceMetricsSchema = new mongoose.Schema({
+  wordsPerMinute:  { type: Number, min: 0 },
+  fillerWordCount: { type: Number, min: 0 },
+  longPauses:      { type: Number, min: 0 },
+  durationSeconds: { type: Number, min: 0 },
+}, { _id: false });
+
 const answerSchema = new mongoose.Schema({
   text: { type: String, default: '', trim: true },
   questionIndex: { type: Number, required: true },
   submittedAt: { type: Date, default: Date.now },
   timeTakenSeconds: { type: Number },
+  inputMode: { type: String, enum: ['text', 'voice', 'code'] },
+  voiceMetrics: voiceMetricsSchema,
 }, { _id: false });
 
 const evaluationSchema = new mongoose.Schema({
@@ -94,6 +103,8 @@ const followUpSchema = new mongoose.Schema({
   questionIndex: { type: Number, required: true },
   questionText:  { type: String, required: true, trim: true },
   answerText:    { type: String, default: '', trim: true },
+  inputMode:     { type: String, enum: ['text', 'voice'] },
+  voiceMetrics:  voiceMetricsSchema,
   evaluation:    evaluationSchema,
   createdAt:     { type: Date, default: Date.now },
   answeredAt:    { type: Date },

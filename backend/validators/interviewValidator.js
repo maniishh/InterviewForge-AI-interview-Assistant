@@ -93,6 +93,17 @@ const submitAnswerSchema = Joi.object({
       'number.min': 'Time taken cannot be negative',
       'number.max': 'Time taken exceeds maximum allowed duration',
     }),
+
+  inputMode: Joi.string()
+    .valid('text', 'voice')
+    .default('text'),
+
+  voiceMetrics: Joi.object({
+    durationSeconds: Joi.number().min(0).max(86400).default(0),
+    longPauses:      Joi.number().integer().min(0).max(1000).default(0),
+    wordsPerMinute:  Joi.number().min(0).max(1000).optional(),
+    fillerWordCount: Joi.number().integer().min(0).max(5000).optional(),
+  }).optional(),
 });
 
 const submitFollowUpSchema = submitAnswerSchema;
@@ -143,6 +154,17 @@ const submitCodeSchema = runCodeSchema.keys({
       'number.min': 'Time taken cannot be negative',
       'number.max': 'Time taken exceeds maximum allowed duration',
     }),
+
+  inputMode: Joi.string()
+    .valid('text', 'voice')
+    .default('text'),
+
+  voiceMetrics: Joi.object({
+    durationSeconds: Joi.number().min(0).max(86400).default(0),
+    longPauses:      Joi.number().integer().min(0).max(1000).default(0),
+    wordsPerMinute:  Joi.number().min(0).max(1000).optional(),
+    fillerWordCount: Joi.number().integer().min(0).max(5000).optional(),
+  }).optional(),
 });
 
 module.exports = {
