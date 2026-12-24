@@ -1,9 +1,45 @@
 import { useState } from 'react';
-import { Mic, Type, RotateCcw, Send, Edit3, Volume2, Square, AlertTriangle } from 'lucide-react';
+import { Mic, Type, RotateCcw, Send, Edit3, Volume2, Square, AlertTriangle, Gauge, MessageSquareWarning, PauseCircle } from 'lucide-react';
 import useSpeechToText from '../../hooks/useSpeechToText';
 import useVoiceRecorder from '../../hooks/useVoiceRecorder';
+import { calculateVoiceMetrics } from '../../utils/voiceMetrics';
 import Spinner from '../ui/Spinner';
 import VoiceBrowserWarning from './VoiceBrowserWarning';
+
+const VoiceMetricsPills = ({ metrics }) => {
+  if (!metrics) return null;
+  return (
+    <div className="grid grid-cols-3 gap-2.5 pt-1">
+      <div className="p-2.5 rounded-xl bg-surface border border-border flex items-center gap-2">
+        <Gauge size={14} className="text-accent flex-shrink-0" />
+        <div className="min-w-0">
+          <p className="text-[10px] uppercase tracking-wider text-text-muted">Words / Min</p>
+          <p className="text-xs sm:text-sm font-mono font-bold text-text-primary">
+            {metrics.wordsPerMinute} WPM
+          </p>
+        </div>
+      </div>
+      <div className="p-2.5 rounded-xl bg-surface border border-border flex items-center gap-2">
+        <MessageSquareWarning size={14} className="text-accent flex-shrink-0" />
+        <div className="min-w-0">
+          <p className="text-[10px] uppercase tracking-wider text-text-muted">Filler Words</p>
+          <p className="text-xs sm:text-sm font-mono font-bold text-text-primary">
+            {metrics.fillerWordCount}
+          </p>
+        </div>
+      </div>
+      <div className="p-2.5 rounded-xl bg-surface border border-border flex items-center gap-2">
+        <PauseCircle size={14} className="text-accent flex-shrink-0" />
+        <div className="min-w-0">
+          <p className="text-[10px] uppercase tracking-wider text-text-muted">Long Pauses</p>
+          <p className="text-xs sm:text-sm font-mono font-bold text-text-primary">
+            {metrics.longPauses}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 const Waveform = ({ audioLevel, isListening }) => {
   const bars = 16;
@@ -82,11 +118,14 @@ const VoiceAnswerInput = ({
   isSubmitting = false,
   disabled = false,
   initialAnswer = '',
+  submittedMetrics = null,
 }) => {
   const {
     transcript,
     interimText,
     isListening,
+    speakingSeconds,
+    speechLongPauses,
     isSupported,
     error: speechError,
     startListening,
@@ -94,20 +133,23 @@ const VoiceAnswerInput = ({
     resetTranscript,
   } = useSpeechToText({ language: 'en-US', continuous: true });
 
-  const [inputMode, setInputMode] = useState(() =>
-    initialAnswer || !isSupported ? 'text' : 'voice'
-  );
+  const [inputMode, setInputMode] = useState(() => {
+    if (submittedMetrics) return 'voice';
+    return initialAnswer || !isSupported ? 'text' : 'voice';
+  });
   const [textAnswer, setTextAnswer] = useState(initialAnswer || '');
   const [isEditing, setIsEditing] = useState(false);
   const [editDraft, setEditDraft] = useState('');
 
   const {
     audioLevel,
+    longPauses: audioLongPauses,
     hasPermission,
     permError,
     requestPermission,
     startMonitoring,
     stopMonitoring,
+    resetPauseStats,
   } = useVoiceRecorder();
 
   const phase = isListening ? 'listening' : transcript ? 'reviewing' : 'idle';
@@ -124,10 +166,22 @@ const VoiceAnswerInput = ({
       if (!ok) return;
     }
     resetTranscript();
+    resetPauseStats();
     setIsEditing(false);
     startListening();
     startMonitoring();
   };
+
+  const confirmText = isEditing ? editDraft : transcript;
+  const activeLongPauses = hasPermission ? audioLongPauses : speechLongPauses;
+  const liveVoiceMetrics =
+    inputMode === 'voice' && confirmText.trim()
+      ? calculateVoiceMetrics({
+          text: confirmText,
+          durationSeconds: speakingSeconds,
+          longPauses: activeLongPauses,
+        })
+      : null;
 
   const handleSubmit = () => {
     const text =
@@ -137,18 +191,25 @@ const VoiceAnswerInput = ({
         ? editDraft
         : transcript;
     if (!text.trim() || isSubmitting || disabled) return;
-    onAnswer(text.trim());
+    if (inputMode === 'voice') {
+      onAnswer(text.trim(), {
+        inputMode: 'voice',
+        voiceMetrics: liveVoiceMetrics,
+      });
+    } else {
+      onAnswer(text.trim(), { inputMode: 'text' });
+    }
   };
 
   const handleReset = () => {
     stopListening();
     stopMonitoring();
     resetTranscript();
+    resetPauseStats();
     setIsEditing(false);
     setEditDraft('');
   };
 
-  const confirmText = isEditing ? editDraft : transcript;
   const wordCount = confirmText.trim().split(/\s+/).filter(Boolean).length;
   const textWordCount = textAnswer.trim().split(/\s+/).filter(Boolean).length;
   const canSubmit = confirmText.trim().length > 0 && !isSubmitting && !disabled;
@@ -252,6 +313,17 @@ const VoiceAnswerInput = ({
                 </p>
               )}
             </div>
+
+            {disabled && submittedMetrics && (
+              <div className="w-full space-y-2.5 pt-2 border-t border-border">
+                {initialAnswer && (
+                  <p className="text-xs text-text-muted bg-surface border border-border rounded-xl p-3">
+                    {initialAnswer}
+                  </p>
+                )}
+                <VoiceMetricsPills metrics={submittedMetrics} />
+              </div>
+            )}
           </div>
         ) : phase === 'listening' ? (
           <div className="animate-fade-in space-y-4">
@@ -342,6 +414,8 @@ const VoiceAnswerInput = ({
                 {transcript}
               </div>
             )}
+
+            {liveVoiceMetrics && <VoiceMetricsPills metrics={liveVoiceMetrics} />}
 
             {wordCount > 0 && wordCount < 15 && (
               <div className="px-3 py-2 rounded-lg border tone-warning text-xs flex items-center gap-1.5">

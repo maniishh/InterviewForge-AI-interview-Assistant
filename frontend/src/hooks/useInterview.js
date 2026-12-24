@@ -50,6 +50,7 @@ const useInterview = () => {
   const [questions, setQuestions] = useState(saved?.questions || []);
   const [currentIndex, setCurrentIndex] = useState(saved?.currentIndex || 0);
   const [answers, setAnswers] = useState(saved?.answers || {});
+  const [answerMeta, setAnswerMeta] = useState(saved?.answerMeta || {});
   const [draftAnswers, setDraftAnswers] = useState(saved?.draftAnswers || {});
   const [evaluations, setEvaluations] = useState(saved?.evaluations || {});
   const [followUps, setFollowUps] = useState(saved?.followUps || {});
@@ -93,6 +94,7 @@ const useInterview = () => {
         questions,
         currentIndex,
         answers,
+        answerMeta,
         draftAnswers,
         evaluations,
         followUps,
@@ -115,6 +117,7 @@ const useInterview = () => {
     questions,
     currentIndex,
     answers,
+    answerMeta,
     draftAnswers,
     evaluations,
     followUps,
@@ -221,6 +224,7 @@ const useInterview = () => {
         setQuestions(qs);
         setCurrentIndex(0);
         setAnswers({});
+        setAnswerMeta({});
         setDraftAnswers({});
         setEvaluations({});
         setFollowUps({});
@@ -246,6 +250,7 @@ const useInterview = () => {
           questions: qs,
           currentIndex: 0,
           answers: {},
+          answerMeta: {},
           draftAnswers: {},
           evaluations: {},
           followUps: {},
@@ -282,7 +287,7 @@ const useInterview = () => {
   );
 
   const submitAnswer = useCallback(
-    async (answerText) => {
+    async (answerText, meta = { inputMode: 'text' }) => {
       if (!sessionId) return null;
 
       const trimmed = typeof answerText === 'string' ? answerText.trim() : '';
@@ -301,17 +306,22 @@ const useInterview = () => {
           ? Math.max(0, (now - activeSince) / 1000)
           : 0;
       const timeTakenSeconds = Math.max(0, Math.round(baseElapsed + runningSec));
+      const isVoice = meta?.inputMode === 'voice';
 
       try {
         const { data } = await api.post(`/interviews/${sessionId}/submit`, {
           questionIndex: currentIndex,
           answerText: trimmed,
           timeTakenSeconds,
+          inputMode: isVoice ? 'voice' : 'text',
+          ...(isVoice && meta?.voiceMetrics ? { voiceMetrics: meta.voiceMetrics } : {}),
         });
 
         const {
           evaluation,
           followUp,
+          inputMode: savedInputMode = isVoice ? 'voice' : 'text',
+          voiceMetrics: savedVoiceMetrics = null,
           timeTakenSeconds: savedTime = timeTakenSeconds,
           currentDifficulty: nextDiff,
           difficultyHistory: nextHistory,
@@ -321,6 +331,13 @@ const useInterview = () => {
         } = data.data;
 
         setAnswers((prev) => ({ ...prev, [currentIndex]: trimmed }));
+        setAnswerMeta((prev) => ({
+          ...prev,
+          [currentIndex]:
+            savedInputMode === 'voice' && savedVoiceMetrics
+              ? { inputMode: 'voice', voiceMetrics: savedVoiceMetrics }
+              : { inputMode: 'text', voiceMetrics: null },
+        }));
         setEvaluations((prev) => ({ ...prev, [currentIndex]: evaluation }));
         setQuestionTimes((prev) => ({ ...prev, [currentIndex]: savedTime }));
         setQuestionElapsed((prev) => ({ ...prev, [currentIndex]: savedTime }));
@@ -414,7 +431,7 @@ const useInterview = () => {
   }, [sessionId]);
 
   const submitFollowUp = useCallback(
-    async (answerText) => {
+    async (answerText, meta = { inputMode: 'text' }) => {
       if (!sessionId) return null;
 
       const trimmed = typeof answerText === 'string' ? answerText.trim() : '';
@@ -424,13 +441,21 @@ const useInterview = () => {
       setFollowUpError('');
       setFollowUpDrafts((prev) => ({ ...prev, [currentIndex]: answerText }));
 
+      const isVoice = meta?.inputMode === 'voice';
+
       try {
         const { data } = await api.post(`/interviews/${sessionId}/follow-up`, {
           questionIndex: currentIndex,
           answerText: trimmed,
+          inputMode: isVoice ? 'voice' : 'text',
+          ...(isVoice && meta?.voiceMetrics ? { voiceMetrics: meta.voiceMetrics } : {}),
         });
 
-        const { evaluation } = data.data;
+        const {
+          evaluation,
+          inputMode: savedInputMode = isVoice ? 'voice' : 'text',
+          voiceMetrics: savedVoiceMetrics = null,
+        } = data.data;
 
         setFollowUps((prev) => ({
           ...prev,
@@ -438,6 +463,10 @@ const useInterview = () => {
             ...prev[currentIndex],
             questionIndex: currentIndex,
             answerText: trimmed,
+            inputMode: savedInputMode,
+            ...(savedInputMode === 'voice' && savedVoiceMetrics
+              ? { voiceMetrics: savedVoiceMetrics }
+              : {}),
             evaluation,
           },
         }));
@@ -651,6 +680,10 @@ const useInterview = () => {
   const isLastQuestion =
     expectedQuestionCount > 0 && currentIndex === expectedQuestionCount - 1;
   const currentAnswer = answers[currentIndex] || '';
+  const currentAnswerMetrics =
+    answerMeta[currentIndex]?.inputMode === 'voice'
+      ? answerMeta[currentIndex].voiceMetrics
+      : null;
   const currentDraft = draftAnswers[currentIndex] ?? currentAnswer;
   const currentEvaluation = evaluations[currentIndex] || null;
   const currentFollowUp = followUps[currentIndex] || null;
@@ -689,6 +722,7 @@ const useInterview = () => {
     questions,
     currentIndex,
     answers,
+    answerMeta,
     draftAnswers,
     evaluations,
     followUps,
@@ -715,6 +749,7 @@ const useInterview = () => {
     currentQuestion,
     isLastQuestion,
     currentAnswer,
+    currentAnswerMetrics,
     currentDraft,
     currentEvaluation,
     currentFollowUp,

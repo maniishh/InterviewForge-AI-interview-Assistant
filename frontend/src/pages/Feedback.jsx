@@ -17,6 +17,9 @@ import {
   TrendingUp,
   Code2,
   Download,
+  Gauge,
+  MessageSquareWarning,
+  PauseCircle,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { downloadInterviewReportPdf } from '../utils/pdfReportGenerator';
@@ -48,6 +51,41 @@ const formatDurationSeconds = (seconds) => {
   const mins = Math.floor(rounded / 60);
   const secs = rounded % 60;
   return `${mins}m ${secs}s`;
+};
+
+const VoiceDeliveryBar = ({ metrics }) => {
+  if (!metrics) return null;
+  return (
+    <div className="grid grid-cols-3 gap-2.5 mt-2.5">
+      <div className="p-2.5 rounded-xl bg-surface border border-border flex items-center gap-2">
+        <Gauge size={14} className="text-accent flex-shrink-0" />
+        <div className="min-w-0">
+          <p className="text-[10px] uppercase tracking-wider text-text-muted">Words / Min</p>
+          <p className="text-xs sm:text-sm font-mono font-bold text-text-primary">
+            {metrics.wordsPerMinute ?? 0} WPM
+          </p>
+        </div>
+      </div>
+      <div className="p-2.5 rounded-xl bg-surface border border-border flex items-center gap-2">
+        <MessageSquareWarning size={14} className="text-accent flex-shrink-0" />
+        <div className="min-w-0">
+          <p className="text-[10px] uppercase tracking-wider text-text-muted">Filler Words</p>
+          <p className="text-xs sm:text-sm font-mono font-bold text-text-primary">
+            {metrics.fillerWordCount ?? 0}
+          </p>
+        </div>
+      </div>
+      <div className="p-2.5 rounded-xl bg-surface border border-border flex items-center gap-2">
+        <PauseCircle size={14} className="text-accent flex-shrink-0" />
+        <div className="min-w-0">
+          <p className="text-[10px] uppercase tracking-wider text-text-muted">Long Pauses</p>
+          <p className="text-xs sm:text-sm font-mono font-bold text-text-primary">
+            {metrics.longPauses ?? 0}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
 };
 
 const FeedbackDetails = ({ evaluation }) => (
@@ -224,9 +262,14 @@ const QuestionAccordion = ({ question, answer, evaluation, followUp, codeSubmiss
                 </pre>
               </div>
             ) : (
-              <div className="text-sm text-text-primary leading-relaxed bg-surface rounded-xl px-4 py-3 border border-border">
-                {answer?.text || <span className="text-text-muted italic">No answer provided</span>}
-              </div>
+              <>
+                <div className="text-sm text-text-primary leading-relaxed bg-surface rounded-xl px-4 py-3 border border-border">
+                  {answer?.text || <span className="text-text-muted italic">No answer provided</span>}
+                </div>
+                {answer?.inputMode === 'voice' && answer?.voiceMetrics && (
+                  <VoiceDeliveryBar metrics={answer.voiceMetrics} />
+                )}
+              </>
             )}
           </div>
 
@@ -270,6 +313,9 @@ const QuestionAccordion = ({ question, answer, evaluation, followUp, codeSubmiss
                       <span className="italic">No follow-up answer provided</span>
                     )}
                   </p>
+                  {followUp.inputMode === 'voice' && followUp.voiceMetrics && (
+                    <VoiceDeliveryBar metrics={followUp.voiceMetrics} />
+                  )}
                 </div>
               </div>
 

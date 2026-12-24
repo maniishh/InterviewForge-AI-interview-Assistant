@@ -1,7 +1,11 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
+import { LONG_PAUSE_THRESHOLD_MS } from '../utils/voiceMetrics';
+
+const SPEECH_LEVEL_THRESHOLD = 4;
 
 const useVoiceRecorder = () => {
   const [audioLevel, setAudioLevel] = useState(0);
+  const [longPauses, setLongPauses] = useState(0);
   const [hasPermission, setHasPermission] = useState(null);
   const [permError, setPermError] = useState('');
 
@@ -9,6 +13,10 @@ const useVoiceRecorder = () => {
   const analyserRef = useRef(null);
   const rafRef = useRef(null);
   const isActiveRef = useRef(false);
+  const hasSpokenRef = useRef(false);
+  const silenceStartRef = useRef(null);
+  const pauseCountedForGapRef = useRef(false);
+  const longPausesRef = useRef(0);
 
   const requestPermission = useCallback(async () => {
     try {
@@ -59,8 +67,27 @@ const useVoiceRecorder = () => {
       const rms = Math.sqrt(
         dataArray.reduce((sum, val) => sum + val * val, 0) / dataArray.length
       );
+      const level = Math.min(100, Math.round((rms / 128) * 100));
+      setAudioLevel(level);
 
-      setAudioLevel(Math.min(100, Math.round((rms / 128) * 100)));
+      const now = performance.now();
+      if (level >= SPEECH_LEVEL_THRESHOLD) {
+        hasSpokenRef.current = true;
+        silenceStartRef.current = null;
+        pauseCountedForGapRef.current = false;
+      } else if (hasSpokenRef.current) {
+        if (silenceStartRef.current === null) {
+          silenceStartRef.current = now;
+        } else if (
+          !pauseCountedForGapRef.current &&
+          now - silenceStartRef.current >= LONG_PAUSE_THRESHOLD_MS
+        ) {
+          pauseCountedForGapRef.current = true;
+          longPausesRef.current += 1;
+          setLongPauses(longPausesRef.current);
+        }
+      }
+
       rafRef.current = requestAnimationFrame(tick);
     };
 
@@ -78,6 +105,14 @@ const useVoiceRecorder = () => {
     setAudioLevel(0);
   }, []);
 
+  const resetPauseStats = useCallback(() => {
+    hasSpokenRef.current = false;
+    silenceStartRef.current = null;
+    pauseCountedForGapRef.current = false;
+    longPausesRef.current = 0;
+    setLongPauses(0);
+  }, []);
+
   const releaseMic = useCallback(() => {
     stopMonitoring();
 
@@ -91,11 +126,13 @@ const useVoiceRecorder = () => {
 
   return {
     audioLevel,
+    longPauses,
     hasPermission,
     permError,
     requestPermission,
     startMonitoring,
     stopMonitoring,
+    resetPauseStats,
     releaseMic,
   };
 };

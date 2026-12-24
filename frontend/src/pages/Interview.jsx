@@ -134,6 +134,7 @@ const Interview = () => {
     currentIndex,
     currentQuestion,
     currentAnswer,
+    currentAnswerMetrics,
     currentDraft,
     currentEvaluation,
     currentFollowUp,
@@ -211,12 +212,12 @@ const Interview = () => {
     return `${m}:${sec.toString().padStart(2, '0')}`;
   };
 
-  const handleAnswer = async (answerText) => {
-    await submitAnswer(answerText);
+  const handleAnswer = async (answerText, meta) => {
+    await submitAnswer(answerText, meta);
   };
 
-  const handleFollowUpAnswer = async (answerText) => {
-    await submitFollowUp(answerText);
+  const handleFollowUpAnswer = async (answerText, meta) => {
+    await submitFollowUp(answerText, meta);
   };
 
   if (!currentQuestion) return null;
@@ -361,6 +362,7 @@ const Interview = () => {
               isSubmitting={isSubmitting}
               disabled={submitted}
               initialAnswer={currentAnswer || currentDraft}
+              submittedMetrics={currentAnswerMetrics}
             />
 
             {submitError && !submitted && (
@@ -479,6 +481,9 @@ const Interview = () => {
                 isSubmitting={isSubmittingFollowUp}
                 disabled={followUpSubmitted}
                 initialAnswer={currentFollowUp.answerText || currentFollowUpDraft}
+                submittedMetrics={
+                  currentFollowUp.inputMode === 'voice' ? currentFollowUp.voiceMetrics : null
+                }
               />
 
               {followUpError && !followUpSubmitted && (
