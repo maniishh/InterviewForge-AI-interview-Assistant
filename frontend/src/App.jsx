@@ -15,6 +15,7 @@ import History from './pages/History';
 import Analytics from './pages/Analytics';
 import Roadmap from './pages/Roadmap';
 import Settings from './pages/Settings';
+import Features from './pages/Features';
 
 const WithDashboard = ({ children }) => (
   <ProtectedRoute>
@@ -37,6 +38,7 @@ const App = () => {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/features" element={<Features />} />
 
       <Route
         path="/dashboard"

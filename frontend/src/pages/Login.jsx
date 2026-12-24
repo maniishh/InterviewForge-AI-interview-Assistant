@@ -313,6 +313,16 @@ const Login = () => {
               Create free account
             </Link>
           </p>
+
+          <p className="text-center text-xs text-text-muted mt-3">
+            Want to see what InterviewForge includes?{' '}
+            <Link
+              to="/features"
+              className="text-accent hover:text-accent-hover font-semibold transition-colors"
+            >
+              Explore all features
+            </Link>
+          </p>
         </div>
       </div>
     </div>

@@ -16,6 +16,7 @@ import {
   FileText,
   Upload,
   X,
+  Radio,
 } from 'lucide-react';
 import useInterview from '../hooks/useInterview';
 import Button from '../components/ui/Button';
@@ -96,6 +97,7 @@ const Setup = () => {
     questionCount: 5,
     mode: 'static',
     includeCoding: false,
+    liveVoice: false,
     jobDescription: '',
   });
   const [resumeFile, setResumeFile] = useState(null);
@@ -479,6 +481,7 @@ const Setup = () => {
                   setForm((p) => ({
                     ...p,
                     includeCoding: !p.includeCoding,
+                    liveVoice: !p.includeCoding ? false : p.liveVoice,
                   }))
                 }
                 className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full border transition-colors duration-200 focus:outline-none ${
@@ -490,6 +493,51 @@ const Setup = () => {
                 <span
                   className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
                     form.includeCoding ? 'translate-x-5' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {/* Live Voice Interview Toggle */}
+            <div className="flex items-start justify-between gap-4 p-4 rounded-xl bg-base border border-border">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Radio size={14} className="text-accent" />
+                  <span className="text-xs font-semibold text-text-primary uppercase tracking-wider">
+                    Live Voice Interview
+                  </span>
+                  <Badge variant={form.liveVoice ? 'accent' : 'default'}>
+                    {form.liveVoice ? 'Realtime AI Audio' : 'Optional'}
+                  </Badge>
+                </div>
+                <p className="text-xs text-text-muted leading-relaxed">
+                  {form.liveVoice
+                    ? 'AI asks questions aloud, listens, handles interruptions & follow-ups, then scores the transcript (auto-fallback to text if unavailable).'
+                    : 'Enable real-time two-way spoken conversation with the AI interviewer.'}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={form.liveVoice}
+                aria-label="Toggle live voice interview"
+                onClick={() =>
+                  setForm((p) => ({
+                    ...p,
+                    liveVoice: !p.liveVoice,
+                    includeCoding: !p.liveVoice ? false : p.includeCoding,
+                  }))
+                }
+                className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full border transition-colors duration-200 focus:outline-none ${
+                  form.liveVoice
+                    ? 'bg-accent border-accent'
+                    : 'bg-surface border-border-strong'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                    form.liveVoice ? 'translate-x-5' : 'translate-x-1'
                   }`}
                 />
               </button>
@@ -612,6 +660,9 @@ const Setup = () => {
                 )}
                 {form.includeCoding && (
                   <Badge variant="accent">Coding</Badge>
+                )}
+                {form.liveVoice && (
+                  <Badge variant="accent">Live Voice</Badge>
                 )}
                 {(resumeFile || form.jobDescription.trim()) && (
                   <Badge variant="success">Personalized</Badge>

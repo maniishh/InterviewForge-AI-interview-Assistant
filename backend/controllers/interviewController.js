@@ -4,7 +4,9 @@ const Session = require('../models/Session');
 const aiService = require('../services/aiService');
 const judge0Service = require('../services/judge0Service');
 const resumeService = require('../services/resumeService');
+const liveVoiceService = require('../services/liveVoiceService');
 const { calculateVoiceMetrics } = require('../utils/voiceMetrics');
+const logger = require('../utils/logger');
 const asyncHandler = require('../utils/asyncHandler');
 const AppError = require('../utils/AppError');
 
@@ -87,8 +89,16 @@ exports.startInterview = asyncHandler(async (req, res) => {
     questionCount,
     mode = 'static',
     includeCoding = false,
+    liveVoice = false,
     jobDescription = '',
   } = req.body;
+
+  const isCodingRound = Boolean(includeCoding) && !Boolean(liveVoice);
+
+  logger.updateInterviewContext({
+    userId: req.user._id,
+    operation: 'start_interview',
+  });
 
   // Extract text in-memory from uploaded PDF resume (file itself is never stored)
   const resumeText = req.file?.buffer
@@ -100,7 +110,7 @@ exports.startInterview = asyncHandler(async (req, res) => {
   );
 
   if (mode === 'adaptive') {
-    const firstQuestion = includeCoding
+    const firstQuestion = isCodingRound
       ? await aiService.generateSingleCodingQuestion({
           company,
           jobRole,
@@ -127,12 +137,27 @@ exports.startInterview = asyncHandler(async (req, res) => {
       jobRole,
       difficulty,
       mode: 'adaptive',
+      liveVoice: Boolean(liveVoice),
       totalQuestions: questionCount,
       currentDifficulty: difficulty,
       difficultyHistory: [],
       questions: [firstQuestion],
       ...(resumeText ? { resumeContext: resumeText } : {}),
       ...(sanitizedJD ? { jobDescription: sanitizedJD } : {}),
+    });
+
+    logger.updateInterviewContext({ interviewId: session._id });
+    logger.emit('info', 'interview_started', {
+      interviewId: session._id.toString(),
+      userId: req.user._id.toString(),
+      company,
+      jobRole,
+      difficulty,
+      mode: 'adaptive',
+      includeCoding: isCodingRound,
+      liveVoice: session.liveVoice,
+      questionCount: session.totalQuestions,
+      personalized: Boolean(resumeText || sanitizedJD),
     });
 
     return res.status(201).json({
@@ -143,7 +168,8 @@ exports.startInterview = asyncHandler(async (req, res) => {
         jobRole: session.jobRole,
         difficulty: session.difficulty,
         mode: session.mode,
-        includeCoding,
+        includeCoding: isCodingRound,
+        liveVoice: session.liveVoice,
         personalized: Boolean(resumeText || sanitizedJD),
         totalQuestions: session.totalQuestions,
         currentDifficulty: session.currentDifficulty,
@@ -155,7 +181,7 @@ exports.startInterview = asyncHandler(async (req, res) => {
     });
   }
 
-  const questions = includeCoding
+  const questions = isCodingRound
     ? await aiService.generateCodingQuestions({
         company,
         jobRole,
@@ -179,9 +205,26 @@ exports.startInterview = asyncHandler(async (req, res) => {
     jobRole,
     difficulty,
     mode: 'static',
+    liveVoice: Boolean(liveVoice),
     totalQuestions: questions.length,
     currentDifficulty: difficulty,
     questions,
+    ...(liveVoice && resumeText ? { resumeContext: resumeText } : {}),
+    ...(liveVoice && sanitizedJD ? { jobDescription: sanitizedJD } : {}),
+  });
+
+  logger.updateInterviewContext({ interviewId: session._id });
+  logger.emit('info', 'interview_started', {
+    interviewId: session._id.toString(),
+    userId: req.user._id.toString(),
+    company,
+    jobRole,
+    difficulty,
+    mode: 'static',
+    includeCoding: isCodingRound,
+    liveVoice: session.liveVoice,
+    questionCount: session.questions.length,
+    personalized: Boolean(resumeText || sanitizedJD),
   });
 
   res.status(201).json({
@@ -192,7 +235,8 @@ exports.startInterview = asyncHandler(async (req, res) => {
       jobRole: session.jobRole,
       difficulty: session.difficulty,
       mode: session.mode,
-      includeCoding,
+      includeCoding: isCodingRound,
+      liveVoice: session.liveVoice,
       personalized: Boolean(resumeText || sanitizedJD),
       questions: session.questions,
       status: session.status,
@@ -203,6 +247,11 @@ exports.startInterview = asyncHandler(async (req, res) => {
 
 exports.submitAnswer = asyncHandler(async (req, res) => {
   const { id: sessionId } = req.params;
+  logger.updateInterviewContext({
+    interviewId: sessionId,
+    userId: req.user._id,
+    operation: 'submit_answer',
+  });
   const {
     questionIndex,
     answerText,
@@ -861,8 +910,287 @@ exports.submitFollowUp = asyncHandler(async (req, res) => {
   });
 });
 
+const getPerformanceLabel = (score) => {
+  if (score >= 9) return { label: 'Outstanding', color: 'green'  };
+  if (score >= 7) return { label: 'Strong',      color: 'teal'   };
+  if (score >= 5) return { label: 'Developing',  color: 'amber'  };
+  if (score >= 3) return { label: 'Needs Work',  color: 'orange' };
+  return               { label: 'Beginning',   color: 'red'    };
+};
+
+const computeSessionSummary = ({ questions, evaluations, followUps = [] }) => {
+  const round1 = (n) => Math.round(n * 10) / 10;
+
+  const followUpEvalMap = new Map(
+    (followUps || [])
+      .filter((f) => f.evaluation)
+      .map((f) => [f.questionIndex, f.evaluation])
+  );
+
+  const evals = (evaluations || []).map((origEval) => {
+    const followUpEval = followUpEvalMap.get(origEval.questionIndex);
+    if (!followUpEval) return origEval;
+
+    const technicalScore = round1(
+      ((origEval.technicalScore || 0) + (followUpEval.technicalScore || 0)) / 2
+    );
+    const communicationScore = round1(
+      ((origEval.communicationScore || 0) + (followUpEval.communicationScore || 0)) / 2
+    );
+    const depthScore = round1(
+      ((origEval.depthScore || 0) + (followUpEval.depthScore || 0)) / 2
+    );
+    const overallScore = round1(
+      technicalScore * 0.4 + communicationScore * 0.3 + depthScore * 0.3
+    );
+
+    return {
+      questionIndex: origEval.questionIndex,
+      technicalScore,
+      communicationScore,
+      depthScore,
+      overallScore,
+    };
+  });
+
+  const avg = (arr, key) => {
+    if (!arr.length) return 0;
+    return round1(arr.reduce((sum, e) => sum + (e[key] || 0), 0) / arr.length);
+  };
+
+  const avgTechnicalScore     = avg(evals, 'technicalScore');
+  const avgCommunicationScore = avg(evals, 'communicationScore');
+  const avgDepthScore         = avg(evals, 'depthScore');
+  const overallScore          = round1(
+    avgTechnicalScore * 0.4 + avgCommunicationScore * 0.3 + avgDepthScore * 0.3
+  );
+
+  const topicScoreMap = {};
+  evals.forEach((evaluation) => {
+    const question = questions[evaluation.questionIndex];
+    if (!question || !question.category) return;
+    const category = question.category.trim();
+    if (!topicScoreMap[category]) topicScoreMap[category] = [];
+    topicScoreMap[category].push(evaluation.overallScore || 0);
+  });
+
+  const weakTopics = [];
+  const strongTopics = [];
+  Object.entries(topicScoreMap).forEach(([category, scores]) => {
+    const avgTopicScore = scores.reduce((s, n) => s + n, 0) / scores.length;
+    if (avgTopicScore >= 7.0) strongTopics.push(category);
+    if (avgTopicScore < 5.5) weakTopics.push(category);
+  });
+
+  const questionTypeCount = { technical: 0, behavioral: 0, systemDesign: 0 };
+  (questions || []).forEach((q) => {
+    if (q.type === 'technical') questionTypeCount.technical++;
+    if (q.type === 'behavioral') questionTypeCount.behavioral++;
+    if (q.type === 'system-design') questionTypeCount.systemDesign++;
+  });
+
+  return {
+    overallScore,
+    avgTechnicalScore,
+    avgCommunicationScore,
+    avgDepthScore,
+    weakTopics,
+    strongTopics,
+    questionTypeCount,
+    performance: getPerformanceLabel(overallScore),
+  };
+};
+
+exports.issueLiveVoiceToken = asyncHandler(async (req, res) => {
+  const { id: sessionId } = req.params;
+
+  const session = await Session.findOne({
+    _id: sessionId,
+    userId: req.user._id,
+  }).select('+resumeContext +jobDescription');
+
+  if (!session) {
+    throw AppError.notFound('Interview session not found');
+  }
+
+  if (session.status !== 'in-progress') {
+    throw AppError.badRequest('This interview session is already completed');
+  }
+
+  const tokenPayload = await liveVoiceService.createEphemeralToken({ session });
+
+  res.status(200).json({
+    success: true,
+    data: tokenPayload,
+    message: 'Short-lived live voice token issued',
+  });
+});
+
+exports.completeLiveVoice = asyncHandler(async (req, res) => {
+  const { id: sessionId } = req.params;
+  logger.updateInterviewContext({
+    interviewId: sessionId,
+    userId: req.user._id,
+    operation: 'complete_live_voice',
+  });
+  const { transcript, durationSeconds = 0 } = req.body;
+
+  const session = await Session.findOne({
+    _id: sessionId,
+    userId: req.user._id,
+  });
+
+  if (!session) {
+    throw AppError.notFound('Interview session not found');
+  }
+  if (session.status === 'completed') {
+    throw AppError.conflict('Session already completed');
+  }
+  if (session.status !== 'in-progress') {
+    throw AppError.badRequest('This interview session is not in progress');
+  }
+
+  const maxSeconds = liveVoiceService.getMaxSessionSeconds();
+  const cappedDurationSeconds = Math.min(Math.max(0, Math.round(durationSeconds)), maxSeconds);
+
+  const normalizedTranscript = (transcript || [])
+    .filter((t) => t && typeof t.text === 'string' && t.text.trim())
+    .map((t) => ({
+      speaker: t.speaker === 'ai' ? 'ai' : 'user',
+      text: t.text.trim(),
+      timestamp: t.timestamp ? new Date(t.timestamp) : new Date(),
+    }));
+
+  const mapped = liveVoiceService.mapTranscriptToQuestionAnswers(
+    session.questions,
+    normalizedTranscript
+  );
+
+  const answeredItems = mapped.filter((m) => m.answerText.length > 0);
+  if (answeredItems.length === 0) {
+    throw AppError.badRequest(
+      'No spoken answers found in transcript. Continue in text mode or speak before finishing.'
+    );
+  }
+
+  const perAnswerSeconds = Math.max(
+    1,
+    Math.round(cappedDurationSeconds / answeredItems.length)
+  );
+
+  const answers = [];
+  const evaluations = [];
+
+  for (const item of mapped) {
+    const answerText =
+      item.answerText || 'No verbal response captured for this question during live voice session.';
+    const evaluation = await aiService.evaluateAnswer({
+      question: item.question,
+      answer: item.answerText ? item.answerText : '',
+      company: session.company,
+      jobRole: session.jobRole,
+    });
+
+    const voiceMetrics = item.answerText
+      ? calculateVoiceMetrics({
+          text: item.answerText,
+          durationSeconds: perAnswerSeconds,
+          longPauses: 0,
+        })
+      : undefined;
+
+    answers.push({
+      text: answerText,
+      questionIndex: item.questionIndex,
+      submittedAt: new Date(),
+      timeTakenSeconds: item.answerText ? perAnswerSeconds : 0,
+      inputMode: item.answerText ? 'voice' : 'text',
+      ...(voiceMetrics ? { voiceMetrics } : {}),
+    });
+
+    evaluations.push({
+      ...evaluation,
+      questionIndex: item.questionIndex,
+    });
+  }
+
+  const summary = computeSessionSummary({
+    questions: session.questions,
+    evaluations,
+    followUps: [],
+  });
+
+  const completedAt = new Date();
+  const storedDurationMinutes = Math.max(1, Math.round(cappedDurationSeconds / 60));
+
+  const updatedSession = await Session.findOneAndUpdate(
+    {
+      _id: sessionId,
+      userId: req.user._id,
+      status: 'in-progress',
+    },
+    {
+      status: 'completed',
+      liveVoice: true,
+      liveTranscript: normalizedTranscript,
+      answers,
+      evaluations,
+      overallScore: summary.overallScore,
+      avgTechnicalScore: summary.avgTechnicalScore,
+      avgCommunicationScore: summary.avgCommunicationScore,
+      avgDepthScore: summary.avgDepthScore,
+      weakTopics: summary.weakTopics,
+      strongTopics: summary.strongTopics,
+      questionTypeCount: summary.questionTypeCount,
+      storedDurationMinutes,
+      completedAt,
+    },
+    { returnDocument: 'after' }
+  );
+
+  if (!updatedSession) {
+    throw AppError.conflict('Session already completed');
+  }
+
+  const ctxStats = logger.getInterviewContext();
+  logger.emit('info', 'interview_completed', {
+    interviewId: sessionId,
+    userId: req.user._id.toString(),
+    liveVoice: true,
+    overallScore: summary.overallScore,
+    durationMinutes: storedDurationMinutes,
+    totalQuestions: session.questions.length,
+    answeredQuestions: answeredItems.length,
+    ...(ctxStats?.aiCalls ? { tokenUsage: { promptTokens: ctxStats.promptTokens, completionTokens: ctxStats.completionTokens, totalTokens: ctxStats.totalTokens }, aiLatencyMs: ctxStats.aiLatencyMs } : {}),
+  });
+
+  res.status(200).json({
+    success: true,
+    data: {
+      session: updatedSession.toJSON(),
+      overallScore: summary.overallScore,
+      avgTechnicalScore: summary.avgTechnicalScore,
+      avgCommunicationScore: summary.avgCommunicationScore,
+      avgDepthScore: summary.avgDepthScore,
+      weakTopics: summary.weakTopics,
+      strongTopics: summary.strongTopics,
+      performance: summary.performance,
+      durationMinutes: storedDurationMinutes,
+      totalQuestions: session.questions.length,
+      answeredQuestions: answeredItems.length,
+      followUpsCount: 0,
+    },
+    message: 'Live voice interview evaluated and saved successfully',
+  });
+});
+
 exports.completeInterview = asyncHandler(async (req, res) => {
   const { id: sessionId } = req.params;
+  logger.updateInterviewContext({
+    interviewId: sessionId,
+    userId: req.user._id,
+    operation: 'complete_interview',
+  });
 
   const session = await Session.findOne({
     _id:    sessionId,
@@ -913,88 +1241,26 @@ exports.completeInterview = asyncHandler(async (req, res) => {
     );
   }
 
-  const round1 = (n) => Math.round(n * 10) / 10;
-
-  // Combine each question's initial evaluation with its follow-up evaluation (if present)
-  const followUpEvalMap = new Map(
-    (session.followUps || [])
-      .filter((f) => f.evaluation)
-      .map((f) => [f.questionIndex, f.evaluation])
-  );
-
-  const evals = session.evaluations.map((origEval) => {
-    const followUpEval = followUpEvalMap.get(origEval.questionIndex);
-    if (!followUpEval) return origEval;
-
-    const technicalScore = round1(
-      ((origEval.technicalScore || 0) + (followUpEval.technicalScore || 0)) / 2
-    );
-    const communicationScore = round1(
-      ((origEval.communicationScore || 0) + (followUpEval.communicationScore || 0)) / 2
-    );
-    const depthScore = round1(
-      ((origEval.depthScore || 0) + (followUpEval.depthScore || 0)) / 2
-    );
-    const overallScore = round1(
-      technicalScore * 0.4 + communicationScore * 0.3 + depthScore * 0.3
-    );
-
-    return {
-      questionIndex: origEval.questionIndex,
-      technicalScore,
-      communicationScore,
-      depthScore,
-      overallScore,
-    };
+  const {
+    overallScore,
+    avgTechnicalScore,
+    avgCommunicationScore,
+    avgDepthScore,
+    weakTopics,
+    strongTopics,
+    questionTypeCount,
+    performance,
+  } = computeSessionSummary({
+    questions: session.questions,
+    evaluations: session.evaluations,
+    followUps: session.followUps,
   });
 
-  const avg = (arr, key) => {
-    if (!arr.length) return 0;
-    return round1(arr.reduce((sum, e) => sum + (e[key] || 0), 0) / arr.length);
-  };
-
-  const avgTechnicalScore     = avg(evals, 'technicalScore');
-  const avgCommunicationScore = avg(evals, 'communicationScore');
-  const avgDepthScore         = avg(evals, 'depthScore');
-  const overallScore          = round1(
-    avgTechnicalScore * 0.4 + avgCommunicationScore * 0.3 + avgDepthScore * 0.3
-  );
-
-  const topicScoreMap = {};
-
-  evals.forEach(evaluation => {
-    const question = session.questions[evaluation.questionIndex];
-    if (!question || !question.category) return;
-
-    const category = question.category.trim();
-    if (!topicScoreMap[category]) topicScoreMap[category] = [];
-    topicScoreMap[category].push(evaluation.overallScore || 0);
-  });
-
-  const weakTopics   = [];
-  const strongTopics = [];
-
-  Object.entries(topicScoreMap).forEach(([category, scores]) => {
-    const avgTopicScore = scores.reduce((s, n) => s + n, 0) / scores.length;
-
-    if (avgTopicScore >= 7.0) strongTopics.push(category);
-    if (avgTopicScore < 5.5)  weakTopics.push(category);
-  });
-
-  const questionTypeCount = { technical: 0, behavioral: 0, systemDesign: 0 };
-  session.questions.forEach(q => {
-    if (q.type === 'technical')     questionTypeCount.technical++;
-    if (q.type === 'behavioral')    questionTypeCount.behavioral++;
-    if (q.type === 'system-design') questionTypeCount.systemDesign++;
-  });
-
-  // ── COMPUTE STORED DURATION ───────────────────────────────────────────────
   const completedAt = new Date();
   const storedDurationMinutes = Math.round(
     (completedAt - session.startedAt) / 60000
   );
 
-  // ── PERSIST EVERYTHING ───────────────────────────────────────────────────
   const updatedSession = await Session.findOneAndUpdate(
     {
       _id:    sessionId,
@@ -1020,14 +1286,15 @@ exports.completeInterview = asyncHandler(async (req, res) => {
     throw AppError.conflict('Session already completed');
   }
 
-  // ── PERFORMANCE LABEL ─────────────────────────────────────────────────────
-  const getPerformanceLabel = (score) => {
-    if (score >= 9) return { label: 'Outstanding', color: 'green'  };
-    if (score >= 7) return { label: 'Strong',      color: 'teal'   };
-    if (score >= 5) return { label: 'Developing',  color: 'amber'  };
-    if (score >= 3) return { label: 'Needs Work',  color: 'orange' };
-    return               { label: 'Beginning',   color: 'red'    };
-  };
+  logger.emit('info', 'interview_completed', {
+    interviewId: sessionId,
+    userId: req.user._id.toString(),
+    liveVoice: false,
+    overallScore,
+    durationMinutes: storedDurationMinutes,
+    totalQuestions: session.questions.length,
+    answeredQuestions: session.answers.length,
+  });
 
   res.status(200).json({
     success: true,
@@ -1039,7 +1306,7 @@ exports.completeInterview = asyncHandler(async (req, res) => {
       avgDepthScore,
       weakTopics,
       strongTopics,
-      performance:          getPerformanceLabel(overallScore),
+      performance,
       durationMinutes:      storedDurationMinutes,
       totalQuestions:       session.questions.length,
       answeredQuestions:    session.answers.length,

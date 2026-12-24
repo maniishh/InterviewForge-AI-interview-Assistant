@@ -15,6 +15,7 @@ const morgan  = require('morgan');
  
 const { generalLimiter } = require('./middleware/rateLimiter');
 const errorHandler        = require('./middleware/errorHandler');
+const { structuredRequestLogger } = require('./utils/logger');
  const authRoutes = require('./routes/authRoutes');
 const interviewRoutes = require('./routes/interviewRoutes');
 const historyRoutes = require('./routes/historyRoutes');
@@ -58,6 +59,8 @@ app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 if (!env.IS_TEST) {
   app.use(morgan('dev'));
 }
+
+app.use('/api/v1', structuredRequestLogger);
 
 
 
