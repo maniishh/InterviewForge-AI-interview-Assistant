@@ -29,7 +29,9 @@
       "jsonwebtoken": "^9.0.3",
       "mongoose": "^9.7.2",
       "morgan": "^1.11.0",
-      "openai": "^6.45.0"
+      "multer": "^2.5.0",
+      "openai": "^6.45.0",
+      "pdf-parse": "^2.4.5"
    },
    "devDependencies": {
       "eslint": "^10.5.0",

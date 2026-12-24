@@ -3,6 +3,7 @@
 const Session = require('../models/Session');
 const aiService = require('../services/aiService');
 const judge0Service = require('../services/judge0Service');
+const resumeService = require('../services/resumeService');
 const asyncHandler = require('../utils/asyncHandler');
 const AppError = require('../utils/AppError');
 
@@ -51,6 +52,9 @@ const formatEvaluation = (evaluation) => ({
 
 const generateAdaptiveQuestionForSession = (session, { difficulty, nextIndex, expectedTotal }) => {
   const isCodingRound = (session.questions || []).some((q) => q.isCodingQuestion);
+  const resumeText = session.resumeContext || '';
+  const jobDescription = session.jobDescription || '';
+
   if (isCodingRound) {
     return aiService.generateSingleCodingQuestion({
       company: session.company,
@@ -58,6 +62,8 @@ const generateAdaptiveQuestionForSession = (session, { difficulty, nextIndex, ex
       difficulty,
       questionIndex: nextIndex,
       previousQuestions: session.questions,
+      resumeText,
+      jobDescription,
     });
   }
   return aiService.generateSingleQuestion({
@@ -67,6 +73,8 @@ const generateAdaptiveQuestionForSession = (session, { difficulty, nextIndex, ex
     questionIndex: nextIndex,
     totalQuestions: expectedTotal,
     previousQuestions: session.questions,
+    resumeText,
+    jobDescription,
   });
 };
 
@@ -78,7 +86,17 @@ exports.startInterview = asyncHandler(async (req, res) => {
     questionCount,
     mode = 'static',
     includeCoding = false,
+    jobDescription = '',
   } = req.body;
+
+  // Extract text in-memory from uploaded PDF resume (file itself is never stored)
+  const resumeText = req.file?.buffer
+    ? await resumeService.extractTextFromPdfBuffer(req.file.buffer)
+    : '';
+  const sanitizedJD = resumeService.sanitizeUntrustedContext(
+    jobDescription,
+    resumeService.MAX_JOB_DESCRIPTION_CHARS
+  );
 
   if (mode === 'adaptive') {
     const firstQuestion = includeCoding
@@ -88,6 +106,8 @@ exports.startInterview = asyncHandler(async (req, res) => {
           difficulty,
           questionIndex: 0,
           previousQuestions: [],
+          resumeText,
+          jobDescription: sanitizedJD,
         })
       : await aiService.generateSingleQuestion({
           company,
@@ -96,6 +116,8 @@ exports.startInterview = asyncHandler(async (req, res) => {
           questionIndex: 0,
           totalQuestions: questionCount,
           previousQuestions: [],
+          resumeText,
+          jobDescription: sanitizedJD,
         });
 
     const session = await Session.create({
@@ -108,6 +130,8 @@ exports.startInterview = asyncHandler(async (req, res) => {
       currentDifficulty: difficulty,
       difficultyHistory: [],
       questions: [firstQuestion],
+      ...(resumeText ? { resumeContext: resumeText } : {}),
+      ...(sanitizedJD ? { jobDescription: sanitizedJD } : {}),
     });
 
     return res.status(201).json({
@@ -119,6 +143,7 @@ exports.startInterview = asyncHandler(async (req, res) => {
         difficulty: session.difficulty,
         mode: session.mode,
         includeCoding,
+        personalized: Boolean(resumeText || sanitizedJD),
         totalQuestions: session.totalQuestions,
         currentDifficulty: session.currentDifficulty,
         difficultyHistory: session.difficultyHistory,
@@ -135,12 +160,16 @@ exports.startInterview = asyncHandler(async (req, res) => {
         jobRole,
         difficulty,
         count: questionCount,
+        resumeText,
+        jobDescription: sanitizedJD,
       })
     : await aiService.generateQuestions({
         company,
         jobRole,
         difficulty,
         count: questionCount,
+        resumeText,
+        jobDescription: sanitizedJD,
       });
 
   const session = await Session.create({
@@ -163,6 +192,7 @@ exports.startInterview = asyncHandler(async (req, res) => {
       difficulty: session.difficulty,
       mode: session.mode,
       includeCoding,
+      personalized: Boolean(resumeText || sanitizedJD),
       questions: session.questions,
       status: session.status,
     },
@@ -177,7 +207,7 @@ exports.submitAnswer = asyncHandler(async (req, res) => {
   const session = await Session.findOne({
     _id: sessionId,
     userId: req.user._id,
-  });
+  }).select('+resumeContext +jobDescription');
 
   if (!session) {
     throw AppError.notFound('Interview session not found');
@@ -378,7 +408,7 @@ exports.generateNextQuestion = asyncHandler(async (req, res) => {
   const session = await Session.findOne({
     _id: sessionId,
     userId: req.user._id,
-  });
+  }).select('+resumeContext +jobDescription');
 
   if (!session) {
     throw AppError.notFound('Interview session not found');
@@ -448,7 +478,7 @@ exports.runCode = asyncHandler(async (req, res) => {
   const session = await Session.findOne({
     _id: sessionId,
     userId: req.user._id,
-  });
+  }).select('+resumeContext +jobDescription');
 
   if (!session) {
     throw AppError.notFound('Interview session not found');
@@ -493,7 +523,7 @@ exports.submitCode = asyncHandler(async (req, res) => {
   const session = await Session.findOne({
     _id: sessionId,
     userId: req.user._id,
-  });
+  }).select('+resumeContext +jobDescription');
 
   if (!session) {
     throw AppError.notFound('Interview session not found');
@@ -689,7 +719,7 @@ exports.submitFollowUp = asyncHandler(async (req, res) => {
   const session = await Session.findOne({
     _id: sessionId,
     userId: req.user._id,
-  });
+  }).select('+resumeContext +jobDescription');
 
   if (!session) {
     throw AppError.notFound('Interview session not found');

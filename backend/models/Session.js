@@ -187,6 +187,18 @@ questionTypeCount: {
     // ── CODING SANDBOX ───────────────────────────────────────────────────────
     codeSubmissions: [codeSubmissionSchema],
 
+    // ── PERSONALISATION CONTEXT (extracted plain text only, never PDF files) ─
+    resumeContext: {
+      type:      String,
+      maxlength: 4000,
+      select:    false,
+    },
+    jobDescription: {
+      type:      String,
+      maxlength: 5500,
+      select:    false,
+    },
+
     startedAt:  { type: Date, default: Date.now },
     completedAt: { type: Date },
   },

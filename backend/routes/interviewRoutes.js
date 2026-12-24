@@ -6,6 +6,7 @@ const router = express.Router();
 const interviewController = require('../controllers/interviewController');
 const { protect } = require('../middleware/authMiddleware');
 const validate = require('../middleware/validate');
+const { uploadResumePdf } = require('../middleware/uploadMiddleware');
 const {
   startInterviewLimiter,
   submitAnswerLimiter,
@@ -23,6 +24,7 @@ router.use(protect);
 router.post(
   '/start',
   startInterviewLimiter,
+  uploadResumePdf,
   validate(startInterviewSchema),
   interviewController.startInterview
 );

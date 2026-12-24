@@ -16,7 +16,10 @@ import {
   CornerDownRight,
   TrendingUp,
   Code2,
+  Download,
 } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { downloadInterviewReportPdf } from '../utils/pdfReportGenerator';
 import ScoreRing from '../components/ui/ScoreRing';
 import Card from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
@@ -323,8 +326,34 @@ const Feedback = () => {
   const keyStrengths = evaluations.map((e) => e.strengths).filter(Boolean);
   const keyImprovements = evaluations.map((e) => e.improvements).filter(Boolean);
 
+  const handleDownloadReport = () => {
+    try {
+      downloadInterviewReportPdf(result);
+      toast.success('Interview report PDF downloaded');
+    } catch (err) {
+      toast.error(err.message || 'Failed to generate PDF report');
+    }
+  };
+
   return (
     <div className="space-y-6 page-enter">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-bold text-text-primary">Interview Feedback Report</h1>
+          <p className="text-xs text-text-muted">
+            Complete breakdown of your scores, answers, and actionable improvements
+          </p>
+        </div>
+        <Button
+          variant="secondary"
+          size="sm"
+          leftIcon={<Download size={14} />}
+          onClick={handleDownloadReport}
+        >
+          Download report
+        </Button>
+      </div>
+
       <Card className="p-6 sm:p-8">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-3">
@@ -534,6 +563,14 @@ const Feedback = () => {
           </p>
         </div>
         <div className="flex flex-wrap gap-2.5">
+          <Button
+            variant="secondary"
+            size="sm"
+            leftIcon={<Download size={14} />}
+            onClick={handleDownloadReport}
+          >
+            Download report
+          </Button>
           <Button
             variant="secondary"
             size="sm"

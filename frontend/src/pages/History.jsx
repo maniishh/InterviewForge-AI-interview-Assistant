@@ -10,7 +10,10 @@ import {
   ArrowUpDown,
   ChevronRight,
   Sparkles,
+  Download,
 } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { downloadInterviewReportPdf } from '../utils/pdfReportGenerator';
 import api from '../api/axiosInstance';
 import Card from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
@@ -97,6 +100,16 @@ const History = () => {
         },
       },
     });
+  };
+
+  const handleDownloadReport = (e, session) => {
+    e.stopPropagation();
+    try {
+      downloadInterviewReportPdf({ session });
+      toast.success('Interview report PDF downloaded');
+    } catch (err) {
+      toast.error(err.message || 'Failed to generate PDF report');
+    }
   };
 
   return (
@@ -229,7 +242,7 @@ const History = () => {
                   <th className="py-3 px-4">Difficulty</th>
                   <th className="py-3 px-4">Questions</th>
                   <th className="py-3 px-4">Score</th>
-                  <th className="py-3 px-5 text-right">Details</th>
+                  <th className="py-3 px-5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -295,9 +308,18 @@ const History = () => {
                         </span>
                       </td>
                       <td className="py-4 px-5 text-right">
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent group-hover:translate-x-0.5 transition-transform">
-                          View details <ChevronRight size={14} />
-                        </span>
+                        <div className="inline-flex items-center justify-end gap-3">
+                          <button
+                            type="button"
+                            onClick={(e) => handleDownloadReport(e, session)}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border bg-base text-xs font-medium text-text-primary hover:border-accent hover:text-accent transition-colors"
+                          >
+                            <Download size={12} /> Download report
+                          </button>
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent group-hover:translate-x-0.5 transition-transform">
+                            View details <ChevronRight size={14} />
+                          </span>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -318,13 +340,15 @@ const History = () => {
               });
 
               return (
-                <button
+                <div
                   key={session._id || session.id}
-                  type="button"
-                  onClick={() => openSession(session)}
-                  className="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-elevated/60 transition-colors"
+                  className="p-4 flex items-center justify-between gap-3 hover:bg-elevated/60 transition-colors"
                 >
-                  <div className="min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => openSession(session)}
+                    className="min-w-0 flex-1 text-left"
+                  >
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-sm font-semibold text-text-primary truncate">
                         {session.company}
@@ -349,15 +373,30 @@ const History = () => {
                     </div>
                     <p className="text-xs text-text-muted mt-0.5 truncate">{session.jobRole}</p>
                     <p className="text-[11px] text-text-subtle mt-1">{dateStr}</p>
-                  </div>
+                  </button>
 
                   <div className="flex items-center gap-2 flex-shrink-0">
-                    <span className="font-mono font-bold text-sm text-accent">
-                      {score.toFixed(1)}
-                    </span>
-                    <ChevronRight size={15} className="text-text-subtle" />
+                    <button
+                      type="button"
+                      onClick={(e) => handleDownloadReport(e, session)}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-border bg-base text-[11px] font-medium text-text-primary hover:border-accent hover:text-accent transition-colors"
+                      aria-label={`Download report for ${session.company}`}
+                    >
+                      <Download size={12} /> Download report
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openSession(session)}
+                      className="inline-flex items-center gap-1"
+                      aria-label={`View details for ${session.company}`}
+                    >
+                      <span className="font-mono font-bold text-sm text-accent">
+                        {score.toFixed(1)}
+                      </span>
+                      <ChevronRight size={15} className="text-text-subtle" />
+                    </button>
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>

@@ -143,7 +143,7 @@ class AIService {
     );
   }
 
-  async generateQuestions({ company, jobRole, difficulty, count = 5 }) {
+  async generateQuestions({ company, jobRole, difficulty, count = 5, resumeText = '', jobDescription = '' }) {
     // MOCK MODE
     if (env.USE_AI_MOCK) {
       console.log('ℹ️   Using AI Mock questions (USE_AI_MOCK is active)');
@@ -180,6 +180,8 @@ class AIService {
     const messages = promptBuilder.buildQuestionsPrompt({
       company, jobRole, difficulty, count,
       ragContext,
+      resumeText,
+      jobDescription,
     });
 
     return this.executeWithRetry('generate interview questions', async () => {
@@ -238,6 +240,8 @@ class AIService {
     questionIndex = 0,
     totalQuestions = 5,
     previousQuestions = [],
+    resumeText = '',
+    jobDescription = '',
   }) {
     const questionType = this.pickAdaptiveQuestionType(
       questionIndex,
@@ -339,6 +343,8 @@ class AIService {
       totalQuestions,
       previousQuestions,
       ragContext,
+      resumeText,
+      jobDescription,
     });
 
     return this.executeWithRetry('generate adaptive interview question', async () => {
@@ -514,7 +520,14 @@ class AIService {
     }));
   }
 
-  async generateCodingQuestions({ company, jobRole, difficulty = 'medium', count = 3 }) {
+  async generateCodingQuestions({
+    company,
+    jobRole,
+    difficulty = 'medium',
+    count = 3,
+    resumeText = '',
+    jobDescription = '',
+  }) {
     if (env.USE_AI_MOCK) {
       console.log(`ℹ️   Using AI Mock coding questions (${difficulty}, count=${count})`);
       const pool = this._getMockCodingPool(difficulty);
@@ -531,6 +544,8 @@ class AIService {
       jobRole,
       difficulty,
       count,
+      resumeText,
+      jobDescription,
     });
 
     return this.executeWithRetry('generate coding questions', async () => {
@@ -545,6 +560,8 @@ class AIService {
     difficulty = 'medium',
     questionIndex = 0,
     previousQuestions = [],
+    resumeText = '',
+    jobDescription = '',
   }) {
     if (env.USE_AI_MOCK) {
       console.log(`ℹ️   Using AI Mock adaptive coding question #${questionIndex + 1} (${difficulty})`);
@@ -559,6 +576,8 @@ class AIService {
       difficulty,
       count: 1,
       previousQuestions,
+      resumeText,
+      jobDescription,
     });
 
     return this.executeWithRetry('generate adaptive coding question', async () => {

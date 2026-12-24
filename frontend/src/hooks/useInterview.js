@@ -163,18 +163,41 @@ const useInterview = () => {
       questionCount,
       mode: requestedMode = 'static',
       includeCoding = false,
+      resumeFile = null,
+      jobDescription = '',
     }) => {
       setIsStarting(true);
       setStartError('');
       try {
-        const { data } = await api.post('/interviews/start', {
-          company,
-          jobRole,
-          difficulty,
-          questionCount,
-          mode: requestedMode,
-          includeCoding,
-        });
+        const trimmedJD = typeof jobDescription === 'string' ? jobDescription.trim() : '';
+        let payload;
+
+        if (resumeFile) {
+          const formData = new FormData();
+          formData.append('company', company);
+          formData.append('jobRole', jobRole);
+          formData.append('difficulty', difficulty);
+          formData.append('questionCount', String(questionCount));
+          formData.append('mode', requestedMode);
+          formData.append('includeCoding', String(Boolean(includeCoding)));
+          if (trimmedJD) {
+            formData.append('jobDescription', trimmedJD);
+          }
+          formData.append('resume', resumeFile);
+          payload = formData;
+        } else {
+          payload = {
+            company,
+            jobRole,
+            difficulty,
+            questionCount,
+            mode: requestedMode,
+            includeCoding,
+            ...(trimmedJD ? { jobDescription: trimmedJD } : {}),
+          };
+        }
+
+        const { data } = await api.post('/interviews/start', payload);
 
         const {
           sessionId: id,

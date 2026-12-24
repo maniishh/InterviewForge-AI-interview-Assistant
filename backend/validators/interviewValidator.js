@@ -53,6 +53,14 @@ const startInterviewSchema = Joi.object({
 
   includeCoding: Joi.boolean()
     .default(false),
+
+  jobDescription: Joi.string()
+    .max(5000)
+    .allow('')
+    .optional()
+    .messages({
+      'string.max': 'Job description cannot exceed 5000 characters',
+    }),
 });
 
 const submitAnswerSchema = Joi.object({

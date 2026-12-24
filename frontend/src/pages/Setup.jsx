@@ -13,6 +13,9 @@ import {
   RotateCcw,
   TrendingUp,
   Code2,
+  FileText,
+  Upload,
+  X,
 } from 'lucide-react';
 import useInterview from '../hooks/useInterview';
 import Button from '../components/ui/Button';
@@ -81,6 +84,8 @@ const INTERVIEW_TYPES = [
   { label: 'System Design', variant: 'system-design' },
 ];
 
+const MAX_RESUME_BYTES = 2 * 1024 * 1024; // 2 MB
+
 const Setup = () => {
   const { startInterview, isStarting, startError, clearStartError } = useInterview();
 
@@ -91,7 +96,9 @@ const Setup = () => {
     questionCount: 5,
     mode: 'static',
     includeCoding: false,
+    jobDescription: '',
   });
+  const [resumeFile, setResumeFile] = useState(null);
   const [errors, setErrors] = useState({});
   const [showCompanySuggestions, setShowCompanySuggestions] = useState(false);
   const [showRoleSuggestions, setShowRoleSuggestions] = useState(false);
@@ -106,12 +113,35 @@ const Setup = () => {
   const selectedDifficulty =
     DIFFICULTIES.find((d) => d.value === form.difficulty) || DIFFICULTIES[1];
 
+  const handleResumeSelect = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const isPdf =
+      file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    if (!isPdf) {
+      setErrors((p) => ({ ...p, resume: 'Only PDF (.pdf) resume files are allowed' }));
+      e.target.value = '';
+      return;
+    }
+
+    if (file.size > MAX_RESUME_BYTES) {
+      setErrors((p) => ({ ...p, resume: 'Resume PDF must be 2 MB or smaller' }));
+      e.target.value = '';
+      return;
+    }
+
+    setErrors((p) => ({ ...p, resume: '' }));
+    setResumeFile(file);
+  };
+
   const validate = () => {
     const e = {};
     if (!form.company.trim()) e.company = 'Company name is required';
     else if (form.company.trim().length < 2) e.company = 'Company name must be at least 2 characters';
     if (!form.jobRole.trim()) e.jobRole = 'Job role is required';
     else if (form.jobRole.trim().length < 2) e.jobRole = 'Job role must be at least 2 characters';
+    if (form.jobDescription.length > 5000) e.jobDescription = 'Job description cannot exceed 5000 characters';
     return e;
   };
 
@@ -127,6 +157,8 @@ const Setup = () => {
       ...form,
       company: form.company.trim(),
       jobRole: form.jobRole.trim(),
+      jobDescription: form.jobDescription.trim(),
+      resumeFile,
     });
   };
 
@@ -462,6 +494,97 @@ const Setup = () => {
                 />
               </button>
             </div>
+
+            <div className="h-px bg-border" />
+
+            {/* Optional Personalization: Resume PDF & Job Description */}
+            <div className="space-y-4">
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-text-primary uppercase tracking-wider">
+                    <FileText size={14} className="text-accent" />
+                    Resume PDF <span className="text-[11px] font-normal normal-case text-text-muted">(Optional · max 2 MB)</span>
+                  </label>
+                </div>
+
+                {resumeFile ? (
+                  <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-accent-subtle border border-accent/40">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <FileText size={16} className="text-accent flex-shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-text-primary truncate">
+                          {resumeFile.name}
+                        </p>
+                        <p className="text-[11px] text-text-muted">
+                          {(resumeFile.size / 1024).toFixed(0)} KB · Text extracted in memory only (not stored)
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setResumeFile(null)}
+                      className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface transition-colors"
+                      aria-label="Remove resume PDF"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                ) : (
+                  <label className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-dashed border-border-strong bg-base hover:border-accent hover:bg-accent-subtle/40 cursor-pointer transition-colors">
+                    <div className="flex items-center gap-2.5 text-xs text-text-muted">
+                      <Upload size={15} className="text-accent flex-shrink-0" />
+                      <span>Upload a `.pdf` resume to tailor questions to your projects & skills</span>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-lg bg-surface border border-border text-xs font-medium text-text-primary flex-shrink-0">
+                      Choose PDF
+                    </span>
+                    <input
+                      type="file"
+                      accept=".pdf,application/pdf"
+                      onChange={handleResumeSelect}
+                      className="sr-only"
+                    />
+                  </label>
+                )}
+
+                {errors.resume && (
+                  <p className="text-xs mt-1.5 flex items-center gap-1" style={{ color: 'var(--danger-text)' }}>
+                    <AlertCircle size={12} /> {errors.resume}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <label
+                    htmlFor="job-description-input"
+                    className="flex items-center gap-2 text-xs font-semibold text-text-primary uppercase tracking-wider"
+                  >
+                    Job Description <span className="text-[11px] font-normal normal-case text-text-muted">(Optional)</span>
+                  </label>
+                  <span className="text-[11px] font-mono text-text-muted">
+                    {form.jobDescription.length}/5000
+                  </span>
+                </div>
+                <textarea
+                  id="job-description-input"
+                  rows={3}
+                  maxLength={5000}
+                  className={`input-base resize-y min-h-[82px] ${errors.jobDescription ? '!border-danger' : ''}`}
+                  placeholder="Paste key responsibilities, tech stack, or requirements from the job posting..."
+                  value={form.jobDescription}
+                  onChange={(e) => {
+                    setForm((p) => ({ ...p, jobDescription: e.target.value }));
+                    if (errors.jobDescription) setErrors((p) => ({ ...p, jobDescription: '' }));
+                  }}
+                />
+                {errors.jobDescription && (
+                  <p className="text-xs mt-1.5 flex items-center gap-1" style={{ color: 'var(--danger-text)' }}>
+                    <AlertCircle size={12} /> {errors.jobDescription}
+                  </p>
+                )}
+              </div>
+            </div>
           </Card>
         </div>
 
@@ -489,6 +612,9 @@ const Setup = () => {
                 )}
                 {form.includeCoding && (
                   <Badge variant="accent">Coding</Badge>
+                )}
+                {(resumeFile || form.jobDescription.trim()) && (
+                  <Badge variant="success">Personalized</Badge>
                 )}
               </div>
             </div>
@@ -519,6 +645,9 @@ const Setup = () => {
                 form.includeCoding
                   ? 'AI review on correctness, readability & complexity'
                   : 'Voice speech-to-text or typed answers',
+                ...(resumeFile || form.jobDescription.trim()
+                  ? ['Questions tailored to your resume/JD (data only, PDF not saved)']
+                  : []),
                 '4-dimension AI evaluation after each answer',
               ].map((item) => (
                 <div key={item} className="flex items-center gap-2 text-xs text-text-muted">
