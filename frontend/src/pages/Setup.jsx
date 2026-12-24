@@ -11,6 +11,11 @@ import {
   Lightbulb,
   AlertCircle,
   RotateCcw,
+  TrendingUp,
+  Code2,
+  FileText,
+  Upload,
+  X,
 } from 'lucide-react';
 import useInterview from '../hooks/useInterview';
 import Button from '../components/ui/Button';
@@ -79,6 +84,8 @@ const INTERVIEW_TYPES = [
   { label: 'System Design', variant: 'system-design' },
 ];
 
+const MAX_RESUME_BYTES = 2 * 1024 * 1024; // 2 MB
+
 const Setup = () => {
   const { startInterview, isStarting, startError, clearStartError } = useInterview();
 
@@ -87,7 +94,11 @@ const Setup = () => {
     jobRole: '',
     difficulty: 'medium',
     questionCount: 5,
+    mode: 'static',
+    includeCoding: false,
+    jobDescription: '',
   });
+  const [resumeFile, setResumeFile] = useState(null);
   const [errors, setErrors] = useState({});
   const [showCompanySuggestions, setShowCompanySuggestions] = useState(false);
   const [showRoleSuggestions, setShowRoleSuggestions] = useState(false);
@@ -102,12 +113,35 @@ const Setup = () => {
   const selectedDifficulty =
     DIFFICULTIES.find((d) => d.value === form.difficulty) || DIFFICULTIES[1];
 
+  const handleResumeSelect = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const isPdf =
+      file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    if (!isPdf) {
+      setErrors((p) => ({ ...p, resume: 'Only PDF (.pdf) resume files are allowed' }));
+      e.target.value = '';
+      return;
+    }
+
+    if (file.size > MAX_RESUME_BYTES) {
+      setErrors((p) => ({ ...p, resume: 'Resume PDF must be 2 MB or smaller' }));
+      e.target.value = '';
+      return;
+    }
+
+    setErrors((p) => ({ ...p, resume: '' }));
+    setResumeFile(file);
+  };
+
   const validate = () => {
     const e = {};
     if (!form.company.trim()) e.company = 'Company name is required';
     else if (form.company.trim().length < 2) e.company = 'Company name must be at least 2 characters';
     if (!form.jobRole.trim()) e.jobRole = 'Job role is required';
     else if (form.jobRole.trim().length < 2) e.jobRole = 'Job role must be at least 2 characters';
+    if (form.jobDescription.length > 5000) e.jobDescription = 'Job description cannot exceed 5000 characters';
     return e;
   };
 
@@ -123,6 +157,8 @@ const Setup = () => {
       ...form,
       company: form.company.trim(),
       jobRole: form.jobRole.trim(),
+      jobDescription: form.jobDescription.trim(),
+      resumeFile,
     });
   };
 
@@ -368,6 +404,187 @@ const Setup = () => {
                 </p>
               </div>
             </div>
+
+            <div className="h-px bg-border" />
+
+            {/* Adaptive Difficulty Toggle */}
+            <div className="flex items-start justify-between gap-4 p-4 rounded-xl bg-base border border-border">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <TrendingUp size={14} className="text-accent" />
+                  <span className="text-xs font-semibold text-text-primary uppercase tracking-wider">
+                    Adaptive Mode
+                  </span>
+                  <Badge variant={form.mode === 'adaptive' ? 'accent' : 'default'}>
+                    {form.mode === 'adaptive' ? 'Enabled' : 'Optional'}
+                  </Badge>
+                </div>
+                <p className="text-xs text-text-muted leading-relaxed">
+                  {form.mode === 'adaptive'
+                    ? 'Generates one question at a time: raises difficulty on scores of 8+ and lowers it below 5.'
+                    : 'Off by default (Static Mode generates all questions upfront at your selected difficulty).'}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={form.mode === 'adaptive'}
+                aria-label="Toggle adaptive interview mode"
+                onClick={() =>
+                  setForm((p) => ({
+                    ...p,
+                    mode: p.mode === 'adaptive' ? 'static' : 'adaptive',
+                  }))
+                }
+                className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full border transition-colors duration-200 focus:outline-none ${
+                  form.mode === 'adaptive'
+                    ? 'bg-accent border-accent'
+                    : 'bg-surface border-border-strong'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                    form.mode === 'adaptive' ? 'translate-x-5' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {/* Coding Round Toggle */}
+            <div className="flex items-start justify-between gap-4 p-4 rounded-xl bg-base border border-border">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Code2 size={14} className="text-accent" />
+                  <span className="text-xs font-semibold text-text-primary uppercase tracking-wider">
+                    Coding Round
+                  </span>
+                  <Badge variant={form.includeCoding ? 'accent' : 'default'}>
+                    {form.includeCoding ? 'Monaco + Judge0' : 'Optional'}
+                  </Badge>
+                </div>
+                <p className="text-xs text-text-muted leading-relaxed">
+                  {form.includeCoding
+                    ? 'Interactive Monaco code editor supporting JavaScript, Python & Java with live Judge0 test execution and AI code review.'
+                    : 'Turn on to practice live coding problems instead of Q&A prompts.'}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={form.includeCoding}
+                aria-label="Toggle coding round"
+                onClick={() =>
+                  setForm((p) => ({
+                    ...p,
+                    includeCoding: !p.includeCoding,
+                  }))
+                }
+                className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full border transition-colors duration-200 focus:outline-none ${
+                  form.includeCoding
+                    ? 'bg-accent border-accent'
+                    : 'bg-surface border-border-strong'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                    form.includeCoding ? 'translate-x-5' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+
+            <div className="h-px bg-border" />
+
+            {/* Optional Personalization: Resume PDF & Job Description */}
+            <div className="space-y-4">
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-text-primary uppercase tracking-wider">
+                    <FileText size={14} className="text-accent" />
+                    Resume PDF <span className="text-[11px] font-normal normal-case text-text-muted">(Optional · max 2 MB)</span>
+                  </label>
+                </div>
+
+                {resumeFile ? (
+                  <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-accent-subtle border border-accent/40">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <FileText size={16} className="text-accent flex-shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-text-primary truncate">
+                          {resumeFile.name}
+                        </p>
+                        <p className="text-[11px] text-text-muted">
+                          {(resumeFile.size / 1024).toFixed(0)} KB · Text extracted in memory only (not stored)
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setResumeFile(null)}
+                      className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface transition-colors"
+                      aria-label="Remove resume PDF"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                ) : (
+                  <label className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-dashed border-border-strong bg-base hover:border-accent hover:bg-accent-subtle/40 cursor-pointer transition-colors">
+                    <div className="flex items-center gap-2.5 text-xs text-text-muted">
+                      <Upload size={15} className="text-accent flex-shrink-0" />
+                      <span>Upload a `.pdf` resume to tailor questions to your projects & skills</span>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-lg bg-surface border border-border text-xs font-medium text-text-primary flex-shrink-0">
+                      Choose PDF
+                    </span>
+                    <input
+                      type="file"
+                      accept=".pdf,application/pdf"
+                      onChange={handleResumeSelect}
+                      className="sr-only"
+                    />
+                  </label>
+                )}
+
+                {errors.resume && (
+                  <p className="text-xs mt-1.5 flex items-center gap-1" style={{ color: 'var(--danger-text)' }}>
+                    <AlertCircle size={12} /> {errors.resume}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <label
+                    htmlFor="job-description-input"
+                    className="flex items-center gap-2 text-xs font-semibold text-text-primary uppercase tracking-wider"
+                  >
+                    Job Description <span className="text-[11px] font-normal normal-case text-text-muted">(Optional)</span>
+                  </label>
+                  <span className="text-[11px] font-mono text-text-muted">
+                    {form.jobDescription.length}/5000
+                  </span>
+                </div>
+                <textarea
+                  id="job-description-input"
+                  rows={3}
+                  maxLength={5000}
+                  className={`input-base resize-y min-h-[82px] ${errors.jobDescription ? '!border-danger' : ''}`}
+                  placeholder="Paste key responsibilities, tech stack, or requirements from the job posting..."
+                  value={form.jobDescription}
+                  onChange={(e) => {
+                    setForm((p) => ({ ...p, jobDescription: e.target.value }));
+                    if (errors.jobDescription) setErrors((p) => ({ ...p, jobDescription: '' }));
+                  }}
+                />
+                {errors.jobDescription && (
+                  <p className="text-xs mt-1.5 flex items-center gap-1" style={{ color: 'var(--danger-text)' }}>
+                    <AlertCircle size={12} /> {errors.jobDescription}
+                  </p>
+                )}
+              </div>
+            </div>
           </Card>
         </div>
 
@@ -386,9 +603,20 @@ const Setup = () => {
                   {form.jobRole.trim() || 'Select or enter a job role'}
                 </p>
               </div>
-              <Badge variant={selectedDifficulty.badgeVariant}>
-                {selectedDifficulty.label}
-              </Badge>
+              <div className="flex flex-col items-end gap-1.5">
+                <Badge variant={selectedDifficulty.badgeVariant}>
+                  {selectedDifficulty.label}
+                </Badge>
+                {form.mode === 'adaptive' && (
+                  <Badge variant="accent">Adaptive</Badge>
+                )}
+                {form.includeCoding && (
+                  <Badge variant="accent">Coding</Badge>
+                )}
+                {(resumeFile || form.jobDescription.trim()) && (
+                  <Badge variant="success">Personalized</Badge>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -409,8 +637,17 @@ const Setup = () => {
             <div className="space-y-2.5">
               <p className="text-xs font-semibold text-text-primary">What&apos;s included</p>
               {[
-                'RAG-contextualized company & role prompts',
-                'Voice speech-to-text or typed answers',
+                form.includeCoding
+                  ? 'Monaco Editor (JS, Python, Java) + Judge0 tests'
+                  : form.mode === 'adaptive'
+                  ? 'Real-time adaptive difficulty (step up ≥ 8, down < 5)'
+                  : 'RAG-contextualized company & role prompts',
+                form.includeCoding
+                  ? 'AI review on correctness, readability & complexity'
+                  : 'Voice speech-to-text or typed answers',
+                ...(resumeFile || form.jobDescription.trim()
+                  ? ['Questions tailored to your resume/JD (data only, PDF not saved)']
+                  : []),
                 '4-dimension AI evaluation after each answer',
               ].map((item) => (
                 <div key={item} className="flex items-center gap-2 text-xs text-text-muted">
@@ -459,7 +696,11 @@ const Setup = () => {
                 className="w-full"
                 size="lg"
                 isLoading={isStarting}
-                loadingText="Generating questions... (up to 60s)"
+                loadingText={
+                  form.mode === 'adaptive'
+                    ? 'Generating first question...'
+                    : 'Generating questions... (up to 60s)'
+                }
                 rightIcon={<ChevronRight size={17} />}
               >
                 Start Interview

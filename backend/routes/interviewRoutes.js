@@ -6,6 +6,7 @@ const router = express.Router();
 const interviewController = require('../controllers/interviewController');
 const { protect } = require('../middleware/authMiddleware');
 const validate = require('../middleware/validate');
+const { uploadResumePdf } = require('../middleware/uploadMiddleware');
 const {
   startInterviewLimiter,
   submitAnswerLimiter,
@@ -13,6 +14,9 @@ const {
 const {
   startInterviewSchema,
   submitAnswerSchema,
+  submitFollowUpSchema,
+  runCodeSchema,
+  submitCodeSchema,
 } = require('../validators/interviewValidator');
 
 router.use(protect);
@@ -20,6 +24,7 @@ router.use(protect);
 router.post(
   '/start',
   startInterviewLimiter,
+  uploadResumePdf,
   validate(startInterviewSchema),
   interviewController.startInterview
 );
@@ -29,6 +34,33 @@ router.post(
   submitAnswerLimiter,
   validate(submitAnswerSchema),
   interviewController.submitAnswer
+);
+
+router.post(
+  '/:id/follow-up',
+  submitAnswerLimiter,
+  validate(submitFollowUpSchema),
+  interviewController.submitFollowUp
+);
+
+router.post(
+  '/:id/next-question',
+  submitAnswerLimiter,
+  interviewController.generateNextQuestion
+);
+
+router.post(
+  '/:id/code/run',
+  submitAnswerLimiter,
+  validate(runCodeSchema),
+  interviewController.runCode
+);
+
+router.post(
+  '/:id/code/submit',
+  submitAnswerLimiter,
+  validate(submitCodeSchema),
+  interviewController.submitCode
 );
 
 router.post(

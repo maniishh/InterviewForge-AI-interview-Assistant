@@ -2,6 +2,13 @@
 
 const mongoose = require('mongoose');
 
+const codingTestCaseSchema = new mongoose.Schema({
+  stdin:          { type: String, default: '' },
+  expectedOutput: { type: String, required: true },
+  explanation:    { type: String, trim: true },
+  isHidden:       { type: Boolean, default: false },
+}, { _id: false });
+
 const questionSchema = new mongoose.Schema({
   text:             { type: String, required: true, trim: true },
   type:             { type: String, enum: ['technical', 'behavioral', 'system-design'], required: true },
@@ -9,6 +16,18 @@ const questionSchema = new mongoose.Schema({
   orderIndex:       { type: Number, required: true },
   difficulty:       { type: String, enum: ['easy', 'medium', 'hard'] },
   isCodingQuestion: { type: Boolean, default: false },
+  codingMeta: {
+    title:        { type: String, trim: true },
+    inputFormat:  { type: String, trim: true },
+    outputFormat: { type: String, trim: true },
+    constraints:  { type: String, trim: true },
+    starterCode: {
+      javascript: { type: String },
+      python:     { type: String },
+      java:       { type: String },
+    },
+    testCases: [codingTestCaseSchema],
+  },
 }, { _id: false });
 
 const answerSchema = new mongoose.Schema({
@@ -70,6 +89,16 @@ const evaluationSchema = new mongoose.Schema({
   },
 }, { _id: false });
 
+// ── FOLLOW-UP SUBDOCUMENT ───────────────────────────────────────────────────
+const followUpSchema = new mongoose.Schema({
+  questionIndex: { type: Number, required: true },
+  questionText:  { type: String, required: true, trim: true },
+  answerText:    { type: String, default: '', trim: true },
+  evaluation:    evaluationSchema,
+  createdAt:     { type: Date, default: Date.now },
+  answeredAt:    { type: Date },
+}, { _id: false });
+
 // ── CODE SUBMISSION SUBDOCUMENT ─────────────────────────────────────────────
 const codeSubmissionSchema = new mongoose.Schema({
   questionIndex: { type: Number, required: true },
@@ -103,6 +132,7 @@ const sessionSchema = new mongoose.Schema(
     questions: [questionSchema],
     answers: [answerSchema],
     evaluations: [evaluationSchema],
+    followUps: [followUpSchema],
 
     overallScore: { type: Number, min: 0, max: 10 },
     avgTechnicalScore: { type: Number, min: 0, max: 10 },
@@ -156,6 +186,18 @@ questionTypeCount: {
 
     // ── CODING SANDBOX ───────────────────────────────────────────────────────
     codeSubmissions: [codeSubmissionSchema],
+
+    // ── PERSONALISATION CONTEXT (extracted plain text only, never PDF files) ─
+    resumeContext: {
+      type:      String,
+      maxlength: 4000,
+      select:    false,
+    },
+    jobDescription: {
+      type:      String,
+      maxlength: 5500,
+      select:    false,
+    },
 
     startedAt:  { type: Date, default: Date.now },
     completedAt: { type: Date },

@@ -1,26 +1,27 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 
+const getSpeechRecognition = () =>
+  typeof window !== 'undefined'
+    ? window.SpeechRecognition || window.webkitSpeechRecognition
+    : null;
+
 const useSpeechToText = ({ language = 'en-US', continuous = true } = {}) => {
   const [transcript, setTranscript] = useState('');
   const [interimText, setInterimText] = useState('');
   const [isListening, setIsListening] = useState(false);
-  const [isSupported, setIsSupported] = useState(true);
-  const [error, setError] = useState('');
+  const [isSupported] = useState(() => Boolean(getSpeechRecognition()));
+  const [error, setError] = useState(() =>
+    getSpeechRecognition()
+      ? ''
+      : 'Speech recognition is not supported in this browser. Please use Chrome or Edge.'
+  );
 
   const recognitionRef = useRef(null);
   const finalRef = useRef('');
   const isStoppingRef = useRef(false);
 
-  useEffect(() => {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) {
-      setIsSupported(false);
-      setError('Speech recognition is not supported in this browser. Please use Chrome or Edge.');
-    }
-  }, []);
-
   const startListening = useCallback(() => {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const SR = getSpeechRecognition();
     if (!SR) return;
 
     setError('');
@@ -73,7 +74,9 @@ const useSpeechToText = ({ language = 'en-US', continuous = true } = {}) => {
       if (!isStoppingRef.current) {
         try {
           recognition.start();
-        } catch {}
+        } catch {
+          setIsListening(false);
+        }
       } else {
         setIsListening(false);
         setInterimText('');

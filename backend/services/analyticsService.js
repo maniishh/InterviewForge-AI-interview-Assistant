@@ -19,6 +19,36 @@ const analyticsService = {
       this._baseMatch(userId),
 
       {
+        $addFields: {
+          timedAnswerSeconds: {
+            $map: {
+              input: {
+                $filter: {
+                  input: { $ifNull: ['$answers', []] },
+                  as:    'ans',
+                  cond:  {
+                    $and: [
+                      { $isNumber: '$$ans.timeTakenSeconds' },
+                      { $gte: ['$$ans.timeTakenSeconds', 0] },
+                    ],
+                  },
+                },
+              },
+              as: 'timed',
+              in: '$$timed.timeTakenSeconds',
+            },
+          },
+        },
+      },
+
+      {
+        $addFields: {
+          sessionTimedSum:   { $sum: '$timedAnswerSeconds' },
+          sessionTimedCount: { $size: '$timedAnswerSeconds' },
+        },
+      },
+
+      {
         $group: {
           _id:                  null,
           totalSessions:        { $sum:  1 },
@@ -30,6 +60,8 @@ const analyticsService = {
           avgDepthScore:        { $avg:  '$avgDepthScore' },
           totalQuestions:       { $sum:  { $size: '$questions' } },
           avgDuration:          { $avg:  '$storedDurationMinutes' },
+          totalTimedSeconds:    { $sum:  '$sessionTimedSum' },
+          timedAnswersCount:    { $sum:  '$sessionTimedCount' },
           totalTechnical:       { $sum:  '$questionTypeCount.technical' },
           totalBehavioral:      { $sum:  '$questionTypeCount.behavioral' },
           totalSystemDesign:    { $sum:  '$questionTypeCount.systemDesign' },
@@ -51,6 +83,14 @@ const analyticsService = {
           avgDepthScore:         { $round: ['$avgDepthScore',        1] },
           totalQuestions:        1,
           avgDuration:           { $round: ['$avgDuration',          0] },
+          timedAnswersCount:     1,
+          avgPacingSeconds: {
+            $cond: {
+              if:   { $gt: ['$timedAnswersCount', 0] },
+              then: { $round: [{ $divide: ['$totalTimedSeconds', '$timedAnswersCount'] }, 0] },
+              else: null,
+            },
+          },
           totalTechnical:        1,
           totalBehavioral:       1,
           totalSystemDesign:     1,
@@ -79,6 +119,8 @@ const analyticsService = {
         avgDepthScore:         0,
         totalQuestions:        0,
         avgDuration:           0,
+        timedAnswersCount:     0,
+        avgPacingSeconds:      null,
         totalTechnical:        0,
         totalBehavioral:       0,
         totalSystemDesign:     0,

@@ -1,20 +1,19 @@
-const { GoogleGenerativeAI } = require("@google/generative-ai");
-require("dotenv").config();
+const { GoogleGenAI } = require('@google/genai');
+require('dotenv').config();
 
 async function run() {
   try {
-    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
-    const model = genAI.getGenerativeModel({
-      model: "gemini-2.5-flash"
+    const response = await ai.models.generateContent({
+      model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+      contents: 'Say hello',
     });
 
-    const result = await model.generateContent("Say hello");
-    console.log(result.response.text());
-
+    console.log(response.text);
   } catch (error) {
-    console.log("STATUS:", error.status);
-    console.log("MESSAGE:", error.message);
+    console.log('STATUS:', error.status);
+    console.log('MESSAGE:', error.message);
   }
 }
 

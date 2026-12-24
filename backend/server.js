@@ -49,10 +49,10 @@ app.use(cors({
   credentials: true,
 }));
  
-app.use(express.json({ limit: '10kb' }));
+app.use(express.json({ limit: '100kb' }));
 
  
-app.use(express.urlencoded({ extended: false, limit: '10kb' }));
+app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 
  
 if (!env.IS_TEST) {

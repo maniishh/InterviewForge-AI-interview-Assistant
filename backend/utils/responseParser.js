@@ -50,6 +50,44 @@ const responseParser = {
     }
   },
 
+  _normalizeQuestionEntry(q, index, difficulty) {
+    if (!q || typeof q !== 'object') {
+      throw AppError.internal(`AI returned an invalid question entry at position ${index + 1}`);
+    }
+
+    const text = typeof q.text === 'string' ? q.text.trim() : '';
+    if (!text) {
+      throw AppError.internal(`AI returned empty text for question ${index + 1}`);
+    }
+
+    const normalizedType =
+      typeof q.type === 'string'
+        ? q.type.trim().toLowerCase().replace(/[\s_]+/g, '-')
+        : '';
+    if (!VALID_QUESTION_TYPES.includes(normalizedType)) {
+      throw AppError.internal(`AI returned an invalid question type for question ${index + 1}`);
+    }
+
+    const entry = {
+      text,
+      type: normalizedType,
+      category:
+        typeof q.category === 'string' && q.category.trim()
+          ? q.category.trim()
+          : 'General',
+      orderIndex:
+        typeof q.orderIndex === 'number' && Number.isFinite(q.orderIndex)
+          ? q.orderIndex
+          : index,
+    };
+
+    if (difficulty) {
+      entry.difficulty = difficulty;
+    }
+
+    return entry;
+  },
+
   parseQuestions(rawText) {
     const parsed = this.extractJSON(rawText);
 
@@ -59,37 +97,25 @@ const responseParser = {
       throw AppError.internal('AI did not return a valid questions array');
     }
 
-    return questions.map((q, index) => {
-      if (!q || typeof q !== 'object') {
-        throw AppError.internal(`AI returned an invalid question entry at position ${index + 1}`);
-      }
+    return questions.map((q, index) => this._normalizeQuestionEntry(q, index));
+  },
 
-      const text = typeof q.text === 'string' ? q.text.trim() : '';
-      if (!text) {
-        throw AppError.internal(`AI returned empty text for question ${index + 1}`);
-      }
+  parseSingleQuestion(rawText, { orderIndex = 0, difficulty } = {}) {
+    const parsed = this.extractJSON(rawText);
 
-      const normalizedType =
-        typeof q.type === 'string'
-          ? q.type.trim().toLowerCase().replace(/[\s_]+/g, '-')
-          : '';
-      if (!VALID_QUESTION_TYPES.includes(normalizedType)) {
-        throw AppError.internal(`AI returned an invalid question type for question ${index + 1}`);
-      }
+    const candidate = Array.isArray(parsed)
+      ? parsed[0]
+      : Array.isArray(parsed?.questions)
+      ? parsed.questions[0]
+      : parsed?.question && typeof parsed.question === 'object'
+      ? parsed.question
+      : parsed;
 
-      return {
-        text,
-        type: normalizedType,
-        category:
-          typeof q.category === 'string' && q.category.trim()
-            ? q.category.trim()
-            : 'General',
-        orderIndex:
-          typeof q.orderIndex === 'number' && Number.isFinite(q.orderIndex)
-            ? q.orderIndex
-            : index,
-      };
-    });
+    const normalized = this._normalizeQuestionEntry(candidate, orderIndex, difficulty);
+    return {
+      ...normalized,
+      orderIndex,
+    };
   },
 
   parseEvaluation(rawText) {
@@ -143,6 +169,110 @@ const responseParser = {
       improvements: this._safeString(parsed.improvements),
       suggestedAnswer: this._safeString(parsed.suggestedAnswer),
       evaluatedAt: new Date(),
+    };
+  },
+
+  parseFollowUp(rawText) {
+    const parsed = this.extractJSON(rawText);
+
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw AppError.internal('AI returned an invalid follow-up question payload');
+    }
+
+    const questionText = this._safeString(
+      parsed.question ?? parsed.text ?? parsed.followUp
+    );
+
+    if (!questionText) {
+      throw AppError.internal('AI did not return a valid follow-up question');
+    }
+
+    return questionText;
+  },
+
+  _normalizeCodingQuestionEntry(q, index, difficulty) {
+    if (!q || typeof q !== 'object') {
+      throw AppError.internal(`AI returned an invalid coding problem at position ${index + 1}`);
+    }
+
+    const text = this._safeString(q.text);
+    if (!text) {
+      throw AppError.internal(`AI returned empty problem description for coding question ${index + 1}`);
+    }
+
+    const rawCases = Array.isArray(q.testCases) ? q.testCases : [];
+    const testCases = rawCases
+      .filter((tc) => tc && tc.expectedOutput !== undefined && tc.expectedOutput !== null)
+      .map((tc, tcIdx) => ({
+        stdin: String(tc.stdin ?? ''),
+        expectedOutput: String(tc.expectedOutput).trim(),
+        explanation: this._safeString(tc.explanation),
+        isHidden: typeof tc.isHidden === 'boolean' ? tc.isHidden : tcIdx >= 2,
+      }))
+      .filter((tc) => tc.expectedOutput.length > 0);
+
+    if (testCases.length === 0) {
+      throw AppError.internal(`Coding problem ${index + 1} did not include valid test cases`);
+    }
+
+    const defaultStarters = {
+      javascript: "const fs = require('fs');\nconst input = fs.readFileSync(0, 'utf8').trim();\n\nfunction solve(rawInput) {\n  // Write your solution here\n  return '';\n}\n\nconsole.log(solve(input));",
+      python: "import sys\n\ndef solve():\n    data = sys.stdin.read().strip()\n    # Write your solution here\n    pass\n\nif __name__ == '__main__':\n    solve()",
+      java: "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        // Write your solution here\n    }\n}",
+    };
+
+    const rawStarter = q.starterCode && typeof q.starterCode === 'object' ? q.starterCode : {};
+
+    return {
+      text,
+      type: 'technical',
+      category: this._safeString(q.category, 'Coding Challenge'),
+      orderIndex:
+        typeof q.orderIndex === 'number' && Number.isFinite(q.orderIndex)
+          ? q.orderIndex
+          : index,
+      ...(difficulty ? { difficulty } : {}),
+      isCodingQuestion: true,
+      codingMeta: {
+        title: this._safeString(q.title, `Coding Problem ${index + 1}`),
+        inputFormat: this._safeString(q.inputFormat),
+        outputFormat: this._safeString(q.outputFormat),
+        constraints: this._safeString(q.constraints),
+        starterCode: {
+          javascript: this._safeString(rawStarter.javascript, defaultStarters.javascript),
+          python: this._safeString(rawStarter.python, defaultStarters.python),
+          java: this._safeString(rawStarter.java, defaultStarters.java),
+        },
+        testCases,
+      },
+    };
+  },
+
+  parseCodingQuestions(rawText, { difficulty } = {}) {
+    const parsed = this.extractJSON(rawText);
+    const list = Array.isArray(parsed) ? parsed : parsed?.questions;
+
+    if (!Array.isArray(list) || list.length === 0) {
+      throw AppError.internal('AI did not return a valid coding questions array');
+    }
+
+    return list.map((q, idx) => this._normalizeCodingQuestionEntry(q, idx, difficulty));
+  },
+
+  parseSingleCodingQuestion(rawText, { orderIndex = 0, difficulty } = {}) {
+    const parsed = this.extractJSON(rawText);
+    const candidate = Array.isArray(parsed)
+      ? parsed[0]
+      : Array.isArray(parsed?.questions)
+      ? parsed.questions[0]
+      : parsed?.question && typeof parsed.question === 'object'
+      ? parsed.question
+      : parsed;
+
+    const normalized = this._normalizeCodingQuestionEntry(candidate, orderIndex, difficulty);
+    return {
+      ...normalized,
+      orderIndex,
     };
   },
 

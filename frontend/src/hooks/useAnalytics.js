@@ -21,8 +21,30 @@ const useAnalytics = () => {
   }, []);
 
   useEffect(() => {
-    fetchAnalytics();
-  }, [fetchAnalytics]);
+    let active = true;
+
+    (async () => {
+      try {
+        const { data: res } = await api.get('/analytics/dashboard?limit=20');
+        if (active) {
+          setData(res.data);
+          setError('');
+        }
+      } catch (err) {
+        if (active) {
+          setError(err.message || 'Failed to load analytics');
+        }
+      } finally {
+        if (active) {
+          setIsLoading(false);
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return {
     overview: data?.overview || null,

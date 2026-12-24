@@ -37,33 +37,102 @@ const useInterview = () => {
   const saved = loadFromStorage();
 
   const [sessionId, setSessionId] = useState(saved?.sessionId || null);
+  const [mode, setMode] = useState(saved?.mode || 'static');
+  const [totalQuestions, setTotalQuestions] = useState(
+    saved?.totalQuestions ?? saved?.questions?.length ?? 0
+  );
+  const [currentDifficulty, setCurrentDifficulty] = useState(
+    saved?.currentDifficulty || 'medium'
+  );
+  const [difficultyHistory, setDifficultyHistory] = useState(
+    saved?.difficultyHistory || []
+  );
   const [questions, setQuestions] = useState(saved?.questions || []);
   const [currentIndex, setCurrentIndex] = useState(saved?.currentIndex || 0);
   const [answers, setAnswers] = useState(saved?.answers || {});
   const [draftAnswers, setDraftAnswers] = useState(saved?.draftAnswers || {});
   const [evaluations, setEvaluations] = useState(saved?.evaluations || {});
+  const [followUps, setFollowUps] = useState(saved?.followUps || {});
+  const [followUpDrafts, setFollowUpDrafts] = useState(saved?.followUpDrafts || {});
+  const [codeDrafts, setCodeDrafts] = useState(saved?.codeDrafts || {});
+  const [codeResults, setCodeResults] = useState(saved?.codeResults || {});
+  const [codeSubmissions, setCodeSubmissions] = useState(saved?.codeSubmissions || {});
+  const [startedAt, setStartedAt] = useState(() => saved?.startedAt || Date.now());
+  const [questionElapsed, setQuestionElapsed] = useState(saved?.questionElapsed || {});
+  const [questionActiveSince, setQuestionActiveSince] = useState(() => {
+    if (saved?.questionActiveSince) return saved.questionActiveSince;
+    const idx = saved?.currentIndex || 0;
+    if (saved?.sessionId && !saved?.answers?.[idx]) {
+      return { [idx]: Date.now() };
+    }
+    return {};
+  });
+  const [questionTimes, setQuestionTimes] = useState(saved?.questionTimes || {});
   const [sessionResult, setSessionResult] = useState(null);
   const [isStarting, setIsStarting] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSubmittingFollowUp, setIsSubmittingFollowUp] = useState(false);
+  const [isGeneratingNext, setIsGeneratingNext] = useState(false);
+  const [isRunningCode, setIsRunningCode] = useState(false);
+  const [isSubmittingCode, setIsSubmittingCode] = useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
   const [startError, setStartError] = useState('');
   const [submitError, setSubmitError] = useState('');
+  const [followUpError, setFollowUpError] = useState('');
+  const [nextQuestionError, setNextQuestionError] = useState('');
+  const [codeError, setCodeError] = useState('');
 
   useEffect(() => {
     if (sessionId) {
       saveToStorage({
         sessionId,
+        mode,
+        totalQuestions,
+        currentDifficulty,
+        difficultyHistory,
         questions,
         currentIndex,
         answers,
         draftAnswers,
         evaluations,
+        followUps,
+        followUpDrafts,
+        codeDrafts,
+        codeResults,
+        codeSubmissions,
+        startedAt,
+        questionElapsed,
+        questionActiveSince,
+        questionTimes,
       });
     }
-  }, [sessionId, questions, currentIndex, answers, draftAnswers, evaluations]);
+  }, [
+    sessionId,
+    mode,
+    totalQuestions,
+    currentDifficulty,
+    difficultyHistory,
+    questions,
+    currentIndex,
+    answers,
+    draftAnswers,
+    evaluations,
+    followUps,
+    followUpDrafts,
+    codeDrafts,
+    codeResults,
+    codeSubmissions,
+    startedAt,
+    questionElapsed,
+    questionActiveSince,
+    questionTimes,
+  ]);
 
   const clearStartError = useCallback(() => setStartError(''), []);
   const clearSubmitError = useCallback(() => setSubmitError(''), []);
+  const clearFollowUpError = useCallback(() => setFollowUpError(''), []);
+  const clearNextQuestionError = useCallback(() => setNextQuestionError(''), []);
+  const clearCodeError = useCallback(() => setCodeError(''), []);
 
   const updateDraftAnswer = useCallback(
     (text) => {
@@ -72,40 +141,131 @@ const useInterview = () => {
     [currentIndex]
   );
 
+  const updateFollowUpDraft = useCallback(
+    (text) => {
+      setFollowUpDrafts((prev) => ({ ...prev, [currentIndex]: text }));
+    },
+    [currentIndex]
+  );
+
+  const updateCodeDraft = useCallback(
+    (draft) => {
+      setCodeDrafts((prev) => ({ ...prev, [currentIndex]: draft }));
+    },
+    [currentIndex]
+  );
+
   const startInterview = useCallback(
-    async ({ company, jobRole, difficulty, questionCount }) => {
+    async ({
+      company,
+      jobRole,
+      difficulty,
+      questionCount,
+      mode: requestedMode = 'static',
+      includeCoding = false,
+      resumeFile = null,
+      jobDescription = '',
+    }) => {
       setIsStarting(true);
       setStartError('');
       try {
-        const { data } = await api.post('/interviews/start', {
-          company,
-          jobRole,
-          difficulty,
-          questionCount,
-        });
+        const trimmedJD = typeof jobDescription === 'string' ? jobDescription.trim() : '';
+        let payload;
 
-        const { sessionId: id, questions: qs } = data.data;
+        if (resumeFile) {
+          const formData = new FormData();
+          formData.append('company', company);
+          formData.append('jobRole', jobRole);
+          formData.append('difficulty', difficulty);
+          formData.append('questionCount', String(questionCount));
+          formData.append('mode', requestedMode);
+          formData.append('includeCoding', String(Boolean(includeCoding)));
+          if (trimmedJD) {
+            formData.append('jobDescription', trimmedJD);
+          }
+          formData.append('resume', resumeFile);
+          payload = formData;
+        } else {
+          payload = {
+            company,
+            jobRole,
+            difficulty,
+            questionCount,
+            mode: requestedMode,
+            includeCoding,
+            ...(trimmedJD ? { jobDescription: trimmedJD } : {}),
+          };
+        }
+
+        const { data } = await api.post('/interviews/start', payload);
+
+        const {
+          sessionId: id,
+          questions: qs,
+          mode: sessionMode = 'static',
+          totalQuestions: sessionTotal = qs.length,
+          currentDifficulty: sessionDiff = difficulty,
+          difficultyHistory: sessionHistory = [],
+        } = data.data;
 
         clearStorage();
 
+        const now = Date.now();
+        const initActive = { 0: now };
+
         setSessionId(id);
+        setMode(sessionMode);
+        setTotalQuestions(sessionTotal);
+        setCurrentDifficulty(sessionDiff);
+        setDifficultyHistory(sessionHistory);
         setQuestions(qs);
         setCurrentIndex(0);
         setAnswers({});
         setDraftAnswers({});
         setEvaluations({});
+        setFollowUps({});
+        setFollowUpDrafts({});
+        setCodeDrafts({});
+        setCodeResults({});
+        setCodeSubmissions({});
+        setStartedAt(now);
+        setQuestionElapsed({});
+        setQuestionActiveSince(initActive);
+        setQuestionTimes({});
         setSubmitError('');
+        setFollowUpError('');
+        setNextQuestionError('');
+        setCodeError('');
 
         saveToStorage({
           sessionId: id,
+          mode: sessionMode,
+          totalQuestions: sessionTotal,
+          currentDifficulty: sessionDiff,
+          difficultyHistory: sessionHistory,
           questions: qs,
           currentIndex: 0,
           answers: {},
           draftAnswers: {},
           evaluations: {},
+          followUps: {},
+          followUpDrafts: {},
+          codeDrafts: {},
+          codeResults: {},
+          codeSubmissions: {},
+          startedAt: now,
+          questionElapsed: {},
+          questionActiveSince: initActive,
+          questionTimes: {},
         });
 
-        toast.success(`Interview started — ${qs.length} questions ready`);
+        toast.success(
+          sessionMode === 'adaptive'
+            ? `Adaptive interview started — Question 1 (${sessionDiff}) ready`
+            : includeCoding
+            ? `Coding round started — ${qs.length} challenges ready`
+            : `Interview started — ${qs.length} questions ready`
+        );
         navigate('/interview');
         return true;
       } catch (error) {
@@ -130,21 +290,82 @@ const useInterview = () => {
 
       setIsSubmitting(true);
       setSubmitError('');
+      setNextQuestionError('');
       setDraftAnswers((prev) => ({ ...prev, [currentIndex]: answerText }));
+
+      const now = Date.now();
+      const baseElapsed = questionElapsed[currentIndex] || 0;
+      const activeSince = questionActiveSince[currentIndex];
+      const runningSec =
+        !answers[currentIndex] && activeSince
+          ? Math.max(0, (now - activeSince) / 1000)
+          : 0;
+      const timeTakenSeconds = Math.max(0, Math.round(baseElapsed + runningSec));
 
       try {
         const { data } = await api.post(`/interviews/${sessionId}/submit`, {
           questionIndex: currentIndex,
           answerText: trimmed,
+          timeTakenSeconds,
         });
 
-        const { evaluation } = data.data;
+        const {
+          evaluation,
+          followUp,
+          timeTakenSeconds: savedTime = timeTakenSeconds,
+          currentDifficulty: nextDiff,
+          difficultyHistory: nextHistory,
+          difficultyChange,
+          nextQuestion,
+          nextQuestionError: genError,
+        } = data.data;
 
         setAnswers((prev) => ({ ...prev, [currentIndex]: trimmed }));
         setEvaluations((prev) => ({ ...prev, [currentIndex]: evaluation }));
+        setQuestionTimes((prev) => ({ ...prev, [currentIndex]: savedTime }));
+        setQuestionElapsed((prev) => ({ ...prev, [currentIndex]: savedTime }));
+        setQuestionActiveSince((prev) => ({ ...prev, [currentIndex]: null }));
         setSubmitError('');
 
-        toast.success(`Score: ${evaluation.overallScore}/10`);
+        if (nextDiff) {
+          setCurrentDifficulty(nextDiff);
+        }
+
+        if (Array.isArray(nextHistory)) {
+          setDifficultyHistory(nextHistory);
+        }
+
+        if (nextQuestion) {
+          setQuestions((prev) =>
+            prev.some((q) => q.orderIndex === nextQuestion.orderIndex)
+              ? prev
+              : [...prev, nextQuestion]
+          );
+        }
+
+        if (genError) {
+          setNextQuestionError(genError);
+        }
+
+        if (followUp?.questionText) {
+          setFollowUps((prev) => ({
+            ...prev,
+            [currentIndex]: {
+              questionIndex: currentIndex,
+              questionText: followUp.questionText,
+              answerText: '',
+              evaluation: null,
+            },
+          }));
+          toast(`Score: ${evaluation.overallScore}/10 — follow-up question generated`);
+        } else if (difficultyChange) {
+          toast.success(
+            `Score: ${evaluation.overallScore}/10 — difficulty adjusted to ${difficultyChange.to}`
+          );
+        } else {
+          toast.success(`Score: ${evaluation.overallScore}/10`);
+        }
+
         return evaluation;
       } catch (error) {
         const message =
@@ -156,18 +377,256 @@ const useInterview = () => {
         setIsSubmitting(false);
       }
     },
+    [sessionId, currentIndex, answers, questionElapsed, questionActiveSince]
+  );
+
+  const generateNextQuestion = useCallback(async () => {
+    if (!sessionId) return null;
+
+    setIsGeneratingNext(true);
+    setNextQuestionError('');
+    try {
+      const { data } = await api.post(`/interviews/${sessionId}/next-question`);
+      const { question, currentDifficulty: nextDiff } = data.data;
+
+      if (nextDiff) {
+        setCurrentDifficulty(nextDiff);
+      }
+
+      if (question) {
+        setQuestions((prev) =>
+          prev.some((q) => q.orderIndex === question.orderIndex)
+            ? prev
+            : [...prev, question]
+        );
+      }
+
+      return question;
+    } catch (error) {
+      const message =
+        error.message || 'Failed to generate the next question. Please retry.';
+      setNextQuestionError(message);
+      toast.error(message);
+      return null;
+    } finally {
+      setIsGeneratingNext(false);
+    }
+  }, [sessionId]);
+
+  const submitFollowUp = useCallback(
+    async (answerText) => {
+      if (!sessionId) return null;
+
+      const trimmed = typeof answerText === 'string' ? answerText.trim() : '';
+      if (!trimmed) return null;
+
+      setIsSubmittingFollowUp(true);
+      setFollowUpError('');
+      setFollowUpDrafts((prev) => ({ ...prev, [currentIndex]: answerText }));
+
+      try {
+        const { data } = await api.post(`/interviews/${sessionId}/follow-up`, {
+          questionIndex: currentIndex,
+          answerText: trimmed,
+        });
+
+        const { evaluation } = data.data;
+
+        setFollowUps((prev) => ({
+          ...prev,
+          [currentIndex]: {
+            ...prev[currentIndex],
+            questionIndex: currentIndex,
+            answerText: trimmed,
+            evaluation,
+          },
+        }));
+        setFollowUpError('');
+
+        toast.success(`Follow-up score: ${evaluation.overallScore}/10`);
+        return evaluation;
+      } catch (error) {
+        const message =
+          error.message || 'Failed to evaluate follow-up answer. Please retry.';
+        setFollowUpError(message);
+        toast.error(message);
+        return null;
+      } finally {
+        setIsSubmittingFollowUp(false);
+      }
+    },
     [sessionId, currentIndex]
   );
 
-  const goToNext = useCallback(() => {
+  const runCode = useCallback(
+    async ({ language, code }) => {
+      if (!sessionId) return null;
+
+      setIsRunningCode(true);
+      setCodeError('');
+      try {
+        const { data } = await api.post(`/interviews/${sessionId}/code/run`, {
+          questionIndex: currentIndex,
+          language,
+          code,
+        });
+        setCodeResults((prev) => ({ ...prev, [currentIndex]: data.data }));
+        const { testsPassed, testsTotal } = data.data;
+        if (testsPassed === testsTotal) {
+          toast.success(`All ${testsTotal} sample tests passed!`);
+        } else {
+          toast(`Passed ${testsPassed}/${testsTotal} sample tests`);
+        }
+        return data.data;
+      } catch (error) {
+        const message =
+          error.message || 'Failed to execute code on Judge0. Please try again.';
+        setCodeError(message);
+        toast.error(message);
+        return null;
+      } finally {
+        setIsRunningCode(false);
+      }
+    },
+    [sessionId, currentIndex]
+  );
+
+  const submitCode = useCallback(
+    async ({ language, code }) => {
+      if (!sessionId) return null;
+
+      setIsSubmittingCode(true);
+      setCodeError('');
+      setNextQuestionError('');
+
+      const now = Date.now();
+      const baseElapsed = questionElapsed[currentIndex] || 0;
+      const activeSince = questionActiveSince[currentIndex];
+      const runningSec =
+        !answers[currentIndex] && activeSince
+          ? Math.max(0, (now - activeSince) / 1000)
+          : 0;
+      const timeTakenSeconds = Math.max(0, Math.round(baseElapsed + runningSec));
+
+      try {
+        const { data } = await api.post(`/interviews/${sessionId}/code/submit`, {
+          questionIndex: currentIndex,
+          language,
+          code,
+          timeTakenSeconds,
+        });
+
+        const {
+          testResults,
+          evaluation,
+          codeSubmission,
+          timeTakenSeconds: savedTime = timeTakenSeconds,
+          currentDifficulty: nextDiff,
+          difficultyHistory: nextHistory,
+          difficultyChange,
+          nextQuestion,
+          nextQuestionError: genError,
+        } = data.data;
+
+        setCodeResults((prev) => ({ ...prev, [currentIndex]: testResults }));
+        setCodeSubmissions((prev) => ({ ...prev, [currentIndex]: codeSubmission }));
+        setAnswers((prev) => ({
+          ...prev,
+          [currentIndex]: `[${language}] Submitted (${testResults.testsPassed}/${testResults.testsTotal} passed)`,
+        }));
+        setEvaluations((prev) => ({ ...prev, [currentIndex]: evaluation }));
+        setQuestionTimes((prev) => ({ ...prev, [currentIndex]: savedTime }));
+        setQuestionElapsed((prev) => ({ ...prev, [currentIndex]: savedTime }));
+        setQuestionActiveSince((prev) => ({ ...prev, [currentIndex]: null }));
+        setCodeError('');
+
+        if (nextDiff) {
+          setCurrentDifficulty(nextDiff);
+        }
+        if (Array.isArray(nextHistory)) {
+          setDifficultyHistory(nextHistory);
+        }
+        if (nextQuestion) {
+          setQuestions((prev) =>
+            prev.some((q) => q.orderIndex === nextQuestion.orderIndex)
+              ? prev
+              : [...prev, nextQuestion]
+          );
+        }
+        if (genError) {
+          setNextQuestionError(genError);
+        }
+
+        if (difficultyChange) {
+          toast.success(
+            `Score: ${evaluation.overallScore}/10 — difficulty adjusted to ${difficultyChange.to}`
+          );
+        } else {
+          toast.success(
+            `Submitted (${testResults.testsPassed}/${testResults.testsTotal} passed) · Score: ${evaluation.overallScore}/10`
+          );
+        }
+        return codeSubmission;
+      } catch (error) {
+        const message =
+          error.message || 'Failed to submit and evaluate code. Please retry.';
+        setCodeError(message);
+        toast.error(message);
+        return null;
+      } finally {
+        setIsSubmittingCode(false);
+      }
+    },
+    [sessionId, currentIndex, answers, questionElapsed, questionActiveSince]
+  );
+
+  const switchQuestionTimer = useCallback(
+    (fromIndex, toIndex) => {
+      const now = Date.now();
+      if (!answers[fromIndex] && questionActiveSince[fromIndex]) {
+        const delta = Math.max(0, (now - questionActiveSince[fromIndex]) / 1000);
+        setQuestionElapsed((prev) => ({
+          ...prev,
+          [fromIndex]: (prev[fromIndex] || 0) + delta,
+        }));
+      }
+      setQuestionActiveSince((prev) => ({
+        ...prev,
+        [fromIndex]: null,
+        ...(!answers[toIndex] ? { [toIndex]: prev[toIndex] || now } : {}),
+      }));
+    },
+    [answers, questionActiveSince]
+  );
+
+  const goToNext = useCallback(async () => {
+    setCodeError('');
     setSubmitError('');
-    setCurrentIndex((i) => Math.min(i + 1, questions.length - 1));
-  }, [questions.length]);
+    setFollowUpError('');
+    const maxIndex =
+      (mode === 'adaptive' ? totalQuestions : questions.length) - 1;
+    if (currentIndex >= maxIndex) return;
+
+    if (!questions[currentIndex + 1] && mode === 'adaptive') {
+      const generated = await generateNextQuestion();
+      if (!generated) return;
+    }
+
+    const nextIdx = Math.min(currentIndex + 1, Math.max(0, maxIndex));
+    switchQuestionTimer(currentIndex, nextIdx);
+    setCurrentIndex(nextIdx);
+  }, [mode, totalQuestions, questions, currentIndex, generateNextQuestion, switchQuestionTimer]);
 
   const goToPrev = useCallback(() => {
     setSubmitError('');
-    setCurrentIndex((i) => Math.max(i - 1, 0));
-  }, []);
+    setFollowUpError('');
+    setCodeError('');
+    const prevIdx = Math.max(currentIndex - 1, 0);
+    if (prevIdx !== currentIndex) {
+      switchQuestionTimer(currentIndex, prevIdx);
+      setCurrentIndex(prevIdx);
+    }
+  }, [currentIndex, switchQuestionTimer]);
 
   const completeInterview = useCallback(async () => {
     if (!sessionId) return;
@@ -186,41 +645,99 @@ const useInterview = () => {
     }
   }, [sessionId, navigate]);
 
+  const expectedQuestionCount =
+    mode === 'adaptive' ? totalQuestions || questions.length : questions.length;
   const currentQuestion = questions[currentIndex] || null;
-  const isLastQuestion = currentIndex === questions.length - 1;
+  const isLastQuestion =
+    expectedQuestionCount > 0 && currentIndex === expectedQuestionCount - 1;
   const currentAnswer = answers[currentIndex] || '';
   const currentDraft = draftAnswers[currentIndex] ?? currentAnswer;
   const currentEvaluation = evaluations[currentIndex] || null;
+  const currentFollowUp = followUps[currentIndex] || null;
+  const currentFollowUpDraft =
+    followUpDrafts[currentIndex] ?? currentFollowUp?.answerText ?? '';
+  const hasPendingFollowUp = Boolean(currentFollowUp && !currentFollowUp.evaluation);
+  const pendingFollowUpCount = Object.values(followUps).filter(
+    (f) => f && !f.evaluation
+  ).length;
   const answeredCount = Object.keys(answers).length;
-  const allAnswered = answeredCount === questions.length && questions.length > 0;
-  const progress = questions.length > 0 ? (answeredCount / questions.length) * 100 : 0;
+  const allAnswered =
+    answeredCount === expectedQuestionCount &&
+    expectedQuestionCount > 0 &&
+    pendingFollowUpCount === 0;
+  const progress =
+    expectedQuestionCount > 0 ? (answeredCount / expectedQuestionCount) * 100 : 0;
+  const currentCodeDraft = codeDrafts[currentIndex] || null;
+  const currentCodeResult = codeResults[currentIndex] || null;
+  const currentCodeSubmission = codeSubmissions[currentIndex] || null;
+  const currentDifficultyChange =
+    difficultyHistory.find((h) => h.questionIndex === currentIndex) || null;
+  const needsNextQuestion =
+    mode === 'adaptive' &&
+    Boolean(currentEvaluation) &&
+    !isLastQuestion &&
+    !questions[currentIndex + 1];
 
   return {
     sessionId,
+    mode,
+    totalQuestions: expectedQuestionCount,
+    currentDifficulty,
+    difficultyHistory,
+    currentDifficultyChange,
+    needsNextQuestion,
     questions,
     currentIndex,
     answers,
     draftAnswers,
     evaluations,
+    followUps,
+    currentCodeDraft,
+    currentCodeResult,
+    currentCodeSubmission,
+    startedAt,
+    questionElapsed,
+    questionActiveSince,
+    questionTimes,
     sessionResult,
     isStarting,
     isSubmitting,
+    isSubmittingFollowUp,
+    isGeneratingNext,
+    isRunningCode,
+    isSubmittingCode,
     isCompleting,
     startError,
     submitError,
+    followUpError,
+    nextQuestionError,
+    codeError,
     currentQuestion,
     isLastQuestion,
     currentAnswer,
     currentDraft,
     currentEvaluation,
+    currentFollowUp,
+    currentFollowUpDraft,
+    hasPendingFollowUp,
+    pendingFollowUpCount,
     answeredCount,
     allAnswered,
     progress,
     startInterview,
     submitAnswer,
+    submitFollowUp,
+    runCode,
+    submitCode,
+    generateNextQuestion,
     updateDraftAnswer,
+    updateFollowUpDraft,
+    updateCodeDraft,
     clearStartError,
     clearSubmitError,
+    clearFollowUpError,
+    clearNextQuestionError,
+    clearCodeError,
     goToNext,
     goToPrev,
     completeInterview,

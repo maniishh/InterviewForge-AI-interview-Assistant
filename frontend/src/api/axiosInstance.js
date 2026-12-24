@@ -8,6 +8,13 @@ const api = axios.create({
   timeout: 120000,  // 2 minutes instead of 30 seconds
 });
 
+api.interceptors.request.use((config) => {
+  if (config.data instanceof FormData && config.headers) {
+    delete config.headers['Content-Type'];
+  }
+  return config;
+});
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {

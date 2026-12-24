@@ -43,6 +43,24 @@ const startInterviewSchema = Joi.object({
       'number.min': 'Minimum 3 questions required',
       'number.max': 'Maximum 10 questions allowed',
     }),
+
+  mode: Joi.string()
+    .valid('static', 'adaptive')
+    .default('static')
+    .messages({
+      'any.only': 'Mode must be static or adaptive',
+    }),
+
+  includeCoding: Joi.boolean()
+    .default(false),
+
+  jobDescription: Joi.string()
+    .max(5000)
+    .allow('')
+    .optional()
+    .messages({
+      'string.max': 'Job description cannot exceed 5000 characters',
+    }),
 });
 
 const submitAnswerSchema = Joi.object({
@@ -65,6 +83,72 @@ const submitAnswerSchema = Joi.object({
       'string.max': 'Answer cannot exceed 5000 characters',
       'any.required': 'Answer text is required',
     }),
+
+  timeTakenSeconds: Joi.number()
+    .integer()
+    .min(0)
+    .max(86400)
+    .optional()
+    .messages({
+      'number.min': 'Time taken cannot be negative',
+      'number.max': 'Time taken exceeds maximum allowed duration',
+    }),
 });
 
-module.exports = { startInterviewSchema, submitAnswerSchema };
+const submitFollowUpSchema = submitAnswerSchema;
+
+const runCodeSchema = Joi.object({
+  questionIndex: Joi.number()
+    .integer()
+    .min(0)
+    .required()
+    .messages({
+      'number.min': 'Question index must be 0 or greater',
+      'any.required': 'Question index is required',
+    }),
+
+  language: Joi.string()
+    .valid('javascript', 'python', 'java')
+    .required()
+    .messages({
+      'any.only': 'Language must be javascript, python, or java',
+      'any.required': 'Programming language is required',
+    }),
+
+  code: Joi.string()
+    .min(1)
+    .max(50000)
+    .custom((val, helpers) => {
+      if (!val || val.trim().length === 0) {
+        return helpers.error('string.empty');
+      }
+      return val;
+    })
+    .required()
+    .messages({
+      'string.min': 'Code cannot be empty',
+      'string.max': 'Code cannot exceed 50000 characters',
+      'string.empty': 'Code cannot be empty',
+      'any.required': 'Code is required',
+    }),
+});
+
+const submitCodeSchema = runCodeSchema.keys({
+  timeTakenSeconds: Joi.number()
+    .integer()
+    .min(0)
+    .max(86400)
+    .optional()
+    .messages({
+      'number.min': 'Time taken cannot be negative',
+      'number.max': 'Time taken exceeds maximum allowed duration',
+    }),
+});
+
+module.exports = {
+  startInterviewSchema,
+  submitAnswerSchema,
+  submitFollowUpSchema,
+  runCodeSchema,
+  submitCodeSchema,
+};
