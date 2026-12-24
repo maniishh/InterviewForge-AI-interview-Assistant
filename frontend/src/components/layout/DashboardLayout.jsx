@@ -12,6 +12,7 @@ import {
   PanelLeftOpen,
   Menu,
   X,
+  Compass,
 } from 'lucide-react';
 import useAuth from '../../hooks/useAuth';
 import ThemeToggle from '../ui/ThemeToggle';
@@ -22,6 +23,7 @@ const NAV_ITEMS = [
   { path: '/history', label: 'Interview History', icon: History },
   { path: '/analytics', label: 'Analytics', icon: BarChart3 },
   { path: '/roadmap', label: 'AI Roadmap', icon: Map },
+  { path: '/features', label: 'Features', icon: Compass },
   { path: '/settings', label: 'Settings', icon: Settings },
 ];
 
