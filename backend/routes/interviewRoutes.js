@@ -6,7 +6,10 @@ const router = express.Router();
 const interviewController = require('../controllers/interviewController');
 const { protect } = require('../middleware/authMiddleware');
 const validate = require('../middleware/validate');
-const { aiLimiter } = require('../middleware/rateLimiter');
+const {
+  startInterviewLimiter,
+  submitAnswerLimiter,
+} = require('../middleware/rateLimiter');
 const {
   startInterviewSchema,
   submitAnswerSchema,
@@ -16,14 +19,14 @@ router.use(protect);
 
 router.post(
   '/start',
-  aiLimiter,
+  startInterviewLimiter,
   validate(startInterviewSchema),
   interviewController.startInterview
 );
 
 router.post(
   '/:id/submit',
-  aiLimiter,
+  submitAnswerLimiter,
   validate(submitAnswerSchema),
   interviewController.submitAnswer
 );

@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Lightbulb,
   AlertCircle,
+  RotateCcw,
 } from 'lucide-react';
 import useInterview from '../hooks/useInterview';
 import Button from '../components/ui/Button';
@@ -79,7 +80,7 @@ const INTERVIEW_TYPES = [
 ];
 
 const Setup = () => {
-  const { startInterview, isStarting } = useInterview();
+  const { startInterview, isStarting, startError, clearStartError } = useInterview();
 
   const [form, setForm] = useState({
     company: '',
@@ -110,19 +111,24 @@ const Setup = () => {
     return e;
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const runStartInterview = async () => {
     const errs = validate();
     if (Object.keys(errs).length) {
       setErrors(errs);
       return;
     }
     setErrors({});
+    clearStartError();
     await startInterview({
       ...form,
       company: form.company.trim(),
       jobRole: form.jobRole.trim(),
     });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    await runStartInterview();
   };
 
   return (
@@ -423,6 +429,29 @@ const Setup = () => {
                 </p>
               </div>
             </div>
+
+            {startError && (
+              <div
+                role="alert"
+                className="p-3.5 rounded-xl border tone-danger space-y-2.5"
+              >
+                <div className="flex items-start gap-2 text-xs">
+                  <AlertCircle size={15} className="flex-shrink-0 mt-0.5" />
+                  <span>{startError}</span>
+                </div>
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  className="w-full"
+                  onClick={runStartInterview}
+                  disabled={isStarting}
+                  leftIcon={<RotateCcw size={13} />}
+                >
+                  Retry Generation
+                </Button>
+              </div>
+            )}
 
             <div className="pt-1">
               <Button

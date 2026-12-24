@@ -8,7 +8,7 @@ const authController = require('../controllers/authController');
 const { protect }    = require('../middleware/authMiddleware');
 const validate       = require('../middleware/validate');
 const { authLimiter }= require('../middleware/rateLimiter');
-const { registerSchema, loginSchema } = require('../validators/authValidator');
+const { registerSchema, loginSchema, updatePasswordSchema } = require('../validators/authValidator');
 
 router.post(
   '/register',
@@ -41,6 +41,7 @@ router.get(
 router.patch(
   '/update-password',
   protect,
+  validate(updatePasswordSchema),
   authController.updatePassword
 );
 

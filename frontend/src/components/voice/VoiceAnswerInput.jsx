@@ -78,12 +78,13 @@ const SubmitBtn = ({ disabled, onClick, loading }) => (
 
 const VoiceAnswerInput = ({
   onAnswer,
+  onDraftChange,
   isSubmitting = false,
   questionIndex = 0,
   disabled = false,
   initialAnswer = '',
 }) => {
-  const [inputMode, setInputMode] = useState('voice');
+  const [inputMode, setInputMode] = useState(initialAnswer ? 'text' : 'voice');
   const [phase, setPhase] = useState('idle');
   const [textAnswer, setTextAnswer] = useState(initialAnswer || '');
   const [isEditing, setIsEditing] = useState(false);
@@ -117,7 +118,7 @@ const VoiceAnswerInput = ({
     setTextAnswer(initialAnswer || '');
     setIsEditing(false);
     setEditDraft('');
-  }, [questionIndex, initialAnswer]);
+  }, [questionIndex]);
 
   useEffect(() => {
     if (isListening) {
@@ -213,7 +214,11 @@ const VoiceAnswerInput = ({
               rows={6}
               disabled={disabled || isSubmitting}
               value={textAnswer}
-              onChange={(e) => setTextAnswer(e.target.value)}
+              onChange={(e) => {
+                const value = e.target.value;
+                setTextAnswer(value);
+                onDraftChange?.(value);
+              }}
               placeholder="Type your answer here... Explain your reasoning, trade-offs, and complexity."
               className="w-full bg-surface border border-border rounded-xl p-4 text-sm text-text-primary placeholder-text-subtle leading-relaxed resize-y outline-none focus:border-accent transition-all disabled:opacity-65 disabled:cursor-not-allowed"
             />
@@ -344,7 +349,11 @@ const VoiceAnswerInput = ({
             {isEditing ? (
               <textarea
                 value={editDraft}
-                onChange={(e) => setEditDraft(e.target.value)}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setEditDraft(value);
+                  onDraftChange?.(value);
+                }}
                 rows={5}
                 disabled={disabled || isSubmitting}
                 autoFocus

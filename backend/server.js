@@ -23,7 +23,10 @@ const roadmapRoutes = require('./routes/roadmapRoutes');
 
  
 const app = express();
- 
+
+// Trust the first proxy hop (Render) so req.ip reflects the real client IP
+app.set('trust proxy', 1);
+
 connectDB();
 
  

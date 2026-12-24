@@ -1,15 +1,16 @@
 // backend/services/aiService.js
 'use strict';
 
-const { GoogleGenerativeAI } = require("@google/generative-ai");
+const { GoogleGenerativeAI } = require('@google/generative-ai');
 
 const env            = require('../config/env');
 const promptBuilder  = require('../utils/promptBuilder');
 const responseParser = require('../utils/responseParser');
 const AppError       = require('../utils/AppError');
 
-class AIService {
+const NON_RETRYABLE_STATUS_CODES = new Set([400, 401, 403, 429]);
 
+class AIService {
   constructor() {
     if (env.AI_PROVIDER === 'gemini') {
       this.gemini   = new GoogleGenerativeAI(env.GEMINI_API_KEY);
@@ -39,17 +40,17 @@ class AIService {
 
         const prompt = messages
           .map(m => `${m.role.toUpperCase()}:\n${m.content}`)
-          .join("\n\n");
+          .join('\n\n');
 
         const result   = await model.generateContent(prompt);
         const response = await result.response;
         return response.text();
-
       } catch (error) {
-        const isRateLimit = error.status === 429 ||
-                            error.message?.includes('429') ||
-                            error.message?.includes('quota') ||
-                            error.message?.includes('rate');
+        const isRateLimit =
+          error.status === 429 ||
+          error.message?.includes('429') ||
+          error.message?.includes('quota') ||
+          error.message?.includes('rate');
 
         if (isRateLimit && attempt < maxRetries - 1) {
           const delayMs = Math.min(1000 * Math.pow(2, attempt) + Math.floor(Math.random() * 500), 5000);
@@ -91,7 +92,41 @@ class AIService {
     return this.callOpenAI(messages, options);
   }
 
-// backend/services/aiService.js — replace generateQuestions method
+  /**
+   * Executes an AI generation/evaluation task and retries once on failure
+   * (skipping non-retryable auth/rate-limit/bad-request errors), then throws a clear AppError.
+   */
+  async executeWithRetry(actionLabel, operation) {
+    let lastError;
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        return await operation();
+      } catch (err) {
+        lastError = err;
+
+        if (err instanceof AppError && NON_RETRYABLE_STATUS_CODES.has(err.statusCode)) {
+          throw err;
+        }
+
+        if (attempt === 0) {
+          console.warn(`⚠️  ${actionLabel} failed (${err.message}). Retrying once...`);
+        }
+      }
+    }
+
+    if (lastError instanceof AppError) {
+      throw new AppError(
+        `Failed to ${actionLabel}. ${lastError.message}`,
+        lastError.statusCode || 500,
+        lastError.code || 'INTERNAL_ERROR'
+      );
+    }
+
+    throw AppError.internal(
+      `Failed to ${actionLabel}: ${lastError?.message || 'Unexpected AI service error'}`
+    );
+  }
 
   async generateQuestions({ company, jobRole, difficulty, count = 5 }) {
     // MOCK MODE
@@ -111,8 +146,8 @@ class AIService {
     if (env.USE_RAG) {
       try {
         console.log(`🔍  RAG: retrieving context for ${company} ${difficulty}...`);
-        const ragService    = require('../rag/ragService');
-        const retrieved     = await ragService.retrieveContext({
+        const ragService = require('../rag/ragService');
+        const retrieved  = await ragService.retrieveContext({
           company, role: jobRole, difficulty, count: 10,
         });
 
@@ -120,7 +155,7 @@ class AIService {
           ragContext = ragService.buildContextString(retrieved);
           console.log(`✅  RAG: retrieved ${retrieved.length} relevant questions`);
         } else {
-          console.log(`ℹ️   RAG: no matches found — using pure AI generation`);
+          console.log('ℹ️   RAG: no matches found — using pure AI generation');
         }
       } catch (ragError) {
         console.warn(`⚠️   RAG failed: ${ragError.message} — continuing without context`);
@@ -132,19 +167,10 @@ class AIService {
       ragContext,
     });
 
-    try {
+    return this.executeWithRetry('generate interview questions', async () => {
       const raw = await this.call(messages, { temperature: 0.7, max_tokens: 3000 });
       return responseParser.parseQuestions(raw);
-    } catch (err) {
-      console.warn(`⚠️  AI generation failed (${err.message}). Falling back to curated mock questions.`);
-      return [
-        { text: `At ${company}, how would you design a distributed cache?`, type: 'system-design', category: 'Scalability',     orderIndex: 0 },
-        { text: 'Explain HashMap vs TreeMap. When would you use each?',     type: 'technical',     category: 'Data Structures', orderIndex: 1 },
-        { text: 'Tell me about a time you had to meet a tight deadline.',    type: 'behavioral',    category: 'Leadership',      orderIndex: 2 },
-        { text: `Design a real-time notification system for ${company}.`,   type: 'system-design', category: 'System Design',   orderIndex: 3 },
-        { text: 'What is the time complexity of quicksort?',                type: 'technical',     category: 'Algorithms',      orderIndex: 4 },
-      ].slice(0, count);
-    }
+    });
   }
 
   async evaluateAnswer({
@@ -183,12 +209,12 @@ class AIService {
         });
 
         if (retrieved.length > 0) {
-          referenceContext = retrieved.map(q => 
-            `Question: ${q.questionText}\nReference Answer: ${q.sampleAnswer}`
-          ).join('\n\n');
+          referenceContext = retrieved
+            .map(q => `Question: ${q.questionText}\nReference Answer: ${q.sampleAnswer}`)
+            .join('\n\n');
           console.log(`✅  RAG: retrieved ${retrieved.length} relevant context(s) for evaluation`);
         } else {
-          console.log(`ℹ️   RAG: no matches found — falling back to general evaluation`);
+          console.log('ℹ️   RAG: no matches found — falling back to general evaluation');
         }
       } catch (ragError) {
         console.warn(`⚠️   RAG evaluation failed: ${ragError.message} — continuing without context`);
@@ -203,11 +229,13 @@ class AIService {
       referenceContext,
     });
 
-    const raw = await this.call(messages, {
-      temperature: 0.2,
-      max_tokens: 2000,
+    return this.executeWithRetry('evaluate your answer', async () => {
+      const raw = await this.call(messages, {
+        temperature: 0.2,
+        max_tokens: 2000,
+      });
+      return responseParser.parseEvaluation(raw);
     });
-    return responseParser.parseEvaluation(raw);
   }
 }
 
