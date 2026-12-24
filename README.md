@@ -1,64 +1,51 @@
 # InterviewForge — AI Interview Preparation Platform
 
-InterviewForge is a full-stack AI mock interview platform for practicing technical, behavioral, system-design, and coding interviews. Candidates can configure role- and company-targeted loops, answer by typing, browser speech dictation, live two-way voice, or an in-browser code editor, and receive deterministic rubric scoring, automatic follow-up probes, analytics, PDF reports, and personalized 4-week study roadmaps.
-
-A public feature directory is available without signing in at `/features`.
+InterviewForge is a full-stack AI mock interview platform for practicing technical, behavioral, system-design, and coding interviews. Candidates configure targeted interview loops, respond via text, voice dictation, real-time spoken conversation, or an in-browser code editor, and receive deterministic rubric scoring, automatic follow-up probes, performance analytics, downloadable PDF reports, and a personalized 4-week study roadmap.
 
 ---
 
-## Screenshots
+## Engineering Highlights
 
-> **Note:** Replace the placeholder paths below with captured screenshots in `docs/screenshots/` when publishing visuals.
-
-| View | Placeholder |
-| --- | --- |
-| **Login & One-Click Demo Access** | `![Login and Demo Access](docs/screenshots/login-demo.png)` *(Placeholder)* |
-| **Dashboard & Performance Analytics** | `![Dashboard and Analytics](docs/screenshots/dashboard-analytics.png)` *(Placeholder)* |
-| **Interview Workspace (Text, Voice & Monaco Coding)** | `![Interview Workspace](docs/screenshots/interview-workspace.png)` *(Placeholder)* |
-| **Live Voice Interview Mode** | `![Live Voice Mode](docs/screenshots/live-voice.png)` *(Placeholder)* |
-| **Feedback Breakdown & PDF Export** | `![AI Feedback Breakdown](docs/screenshots/feedback-report.png)` *(Placeholder)* |
-| **AI Study Roadmap & Public `/features` Page** | `![Roadmap and Features](docs/screenshots/roadmap-features.png)` *(Placeholder)* |
+- **Multi-Modal Interview Engine**: Supports **Text**, **Browser Speech Dictation** (with live microphone waveform and code-computed delivery metrics), **Real-Time Live Voice** (via short-lived ephemeral tokens for Gemini Live API and OpenAI Realtime API), and **In-Browser Coding Rounds** (Monaco Editor executed remotely via Judge0).
+- **Deterministic Rubric Scoring & Concurrency Safety**: Rather than trusting raw LLM total scores, the backend computes every question and session score deterministically (`Technical * 0.4 + Communication * 0.3 + Depth * 0.3`), guards answer submissions with atomic Mongoose updates against duplicate concurrent requests, and requires all questions to be answered before session completion.
+- **Adaptive Difficulty State Machine**: Optional `adaptive` mode generates questions one at a time, dynamically raising difficulty on scores `>= 8` and lowering it on scores `< 5`, recording every transition in `difficultyHistory`.
+- **Automatic Follow-Up Probing**: Automatically generates one targeted follow-up question whenever an answer scores below `7`, grades the follow-up, and blends it into the final question score.
+- **Optional RAG Company Grounding**: Embeds query context locally in Node.js using `@xenova/transformers` (`all-MiniLM-L6-v2`, 384-dimensional vectors) and queries Pinecone (`ragService.js`) to ground generated questions in real company/role examples, degrading gracefully to pure LLM generation when unavailable.
+- **Remote Code Sandbox Without Server-Side Execution**: Executes **JavaScript (Node.js)**, **Python 3**, and **Java (OpenJDK)** submissions against sample and hidden test cases through Judge0 (`judge0Service.js`), keeping API keys on the backend and never running untrusted user code on the Express server.
+- **In-Memory Resume & JD Personalization**: Parses optional PDF resumes up to `2 MB` (first `10` pages) directly from memory using `pdf-parse` without storing uploaded files, strips control characters, escapes tag delimiters, and wraps resume/JD text inside isolated XML data boundaries so prompts treat them strictly as data.
+- **Observability & Hardening**: Protects routes with `HttpOnly` JWT cookies, `bcryptjs`, Joi schemas, Helmet, allowlisted CORS, `trust proxy` IP resolution, per-user AI rate limiters (`express-rate-limit`), and `AsyncLocalStorage`-backed JSON logging (`logger.js`) tracking latency, errors, and token usage while redacting answers, transcripts, resumes, and secrets.
 
 ---
 
 ## Implemented Features
 
 ### Interview Setup & Session Workspace
-- **Company & Role Targeting**: Select suggested chips or enter any custom company and job role with autocomplete filtering.
-- **Difficulty & Question Count**: Configure `easy`, `medium`, or `hard` difficulty and `3`, `5`, `7`, or `10` questions across a balanced mix of **Technical**, **Behavioral**, and **System Design** formats.
-- **Live Session Preview**: Updates estimated duration, active modes, and difficulty-specific tips in real time before starting.
-- **Adaptive Difficulty Mode (`mode: "adaptive"`)**: Generates one question at a time, automatically stepping difficulty up after scores of `>= 8` and stepping down after scores `< 5` (alongside the default `static` mode).
-- **Resume PDF & Job Description Context**: Optionally upload a PDF resume (validated in memory up to 2 MB / first 10 pages, sanitized, and never persisted to disk) and/or paste up to 5,000 characters from a job description. Untrusted text is isolated inside XML-style data tags so prompts treat it strictly as data.
-- **Optional RAG Company Grounding**: When `USE_RAG=true`, embeds interview queries locally with `@xenova/transformers` (`all-MiniLM-L6-v2`, 384-dimensional vectors) and retrieves matching company/role examples from Pinecone (`ragService.js`), falling back cleanly to direct AI generation if no matches or vector store errors occur.
-- **Distraction-Free Interview Room**: Includes a progress bar, question-type answering hints, live word counter with brevity warning (`< 15` words), reload-safe per-question and total session timers (`timeTakenSeconds`), reload state recovery, automatic transient AI retries, and inline error retry that preserves typed drafts.
+- **Company & Role Targeting**: Choose suggested chips or enter custom companies and roles with live autocomplete filtering.
+- **Difficulty, Count & Format Mix**: Configure `easy`, `medium`, or `hard` difficulty and `3`, `5`, `7`, or `10` questions across a balanced mix of **Technical**, **Behavioral**, and **System Design** questions.
+- **Live Session Preview**: Updates active modes, estimated session duration, and difficulty-tailored prep tips dynamically during setup.
+- **Static & Adaptive Modes**: Run full pre-generated interviews (`static`) or question-by-question difficulty adaptation (`adaptive`).
+- **Resume PDF & Job Description Context**: Tailor questions with an optional PDF resume (`<= 2 MB`) and job description (`<= 5,000` chars).
+- **Distraction-Free Interview Room**: Live progress bar, question-type hints, live word count with `< 15`-word brevity warning, reload-safe per-question and total timers (`timeTakenSeconds`), reload state recovery, automatic transient AI retries, and inline retry actions that preserve unsaved drafts.
 
 ### Voice & Live Voice Modes
-- **Speech-to-Text Dictation**: Uses the Web Speech API alongside a live Web Audio API microphone waveform, interim transcript preview, re-record controls, and editable transcripts.
-- **Deterministic Delivery Metrics**: For voice-submitted answers only, computes `wordsPerMinute`, `fillerWordCount`, and `longPauses` in code (`backend/utils/voiceMetrics.js` / `frontend/src/utils/voiceMetrics.js`) and saves them with the answer.
-- **Optional Real-Time Live Voice Mode**: Uses short-lived ephemeral tokens minted on the backend (`POST /api/v1/interviews/:id/live/token`) for either **Gemini Live API** (`@google/genai` `v1alpha` `authTokens.create`) or **OpenAI Realtime API** (`POST /v1/realtime/client_secrets`). Supports spoken questions, barge-in interruption, live audio transcription, spoken follow-up questions, a configurable time cap (`LIVE_VOICE_MAX_SECONDS`, clamped between 60s and 1800s), post-session evaluation of the saved transcript, and automatic fallback to text mode if unavailable.
+- **Speech-to-Text Dictation**: Captures spoken answers via the Web Speech API with live Web Audio API microphone bars, interim transcript display, re-record controls, and inline transcript editing.
+- **Code-Computed Delivery Metrics**: For voice-submitted answers only, calculates `wordsPerMinute`, `fillerWordCount`, and `longPauses` deterministically in code (`voiceMetrics.js`) and stores them alongside the answer.
+- **Optional Real-Time Live Voice**: Requests single-use ephemeral tokens from the backend (`POST /api/v1/interviews/:id/live/token`) for **Gemini Live API** (`@google/genai` `v1alpha` `authTokens.create`) or **OpenAI Realtime API** (`POST /v1/realtime/client_secrets`). Supports spoken questions, barge-in interruption, live transcription, spoken follow-ups, configurable max duration (`LIVE_VOICE_MAX_SECONDS`, `60–1800s`), full transcript scoring on completion, and automatic fallback to text mode if unavailable.
 
 ### Coding Round
-- **Interactive Monaco Editor**: Embedded `@monaco-editor/react` IDE synced with the active Light/Dark theme, displaying problem prompt, I/O format, constraints, and resettable starter templates.
-- **Multi-Language Support**: Supports **JavaScript (Node.js)**, **Python 3**, and **Java (OpenJDK)**.
-- **Remote Judge0 Execution**: Runs sample and hidden test cases safely via the backend `judge0Service.js` (`POST /api/v1/interviews/:id/code/run` and `/code/submit`) and stores execution metrics and test outcomes in `codeSubmissions`—user code is never executed on the Node.js server.
+- **Monaco Editor Workspace**: Integrated `@monaco-editor/react` editor with synced Light/Dark themes, problem statement, I/O specifications, constraints, and resettable starter code.
+- **Multi-Language Judge0 Runner**: Supports **JavaScript (Node.js)**, **Python 3**, and **Java (OpenJDK)**, running sample cases (`Run Code`) and full hidden edge-case suites (`Submit Code`) with `codeSubmissions` persistence and AI review.
 
-### AI Feedback, Scoring & Follow-Ups
-- **Deterministic Weighted Rubric**: The LLM evaluates Technical Accuracy, Communication, and Depth (`0–10` each), while the backend deterministically calculates each question's overall score and session score using:
-  `overallScore = Technical * 0.4 + Communication * 0.3 + Depth * 0.3`
-- **Actionable Feedback & Outlines**: Provides strengths, improvement areas, and an ideal answer outline per question, plus full accordion review on the Feedback page.
-- **Automatic Follow-Up Probes**: Automatically generates one targeted follow-up question when a question scores below `7`, evaluates the follow-up (`POST /api/v1/interviews/:id/follow-up`), blends it into the question score, and renders it directly beneath the original question.
-- **Strict Completion & Concurrency Safety**: Rejects session completion until every question is answered and uses atomic Mongoose guards to prevent duplicate concurrent answer submissions.
+### AI Feedback, Analytics, Reports & Study Roadmap
+- **Per-Question & Final Feedback**: Visual score rings, strengths, improvement areas, ideal answer outlines, follow-up sub-cards, code test pass counts, voice delivery badges, and full accordion breakdowns.
+- **Analytics Dashboard**: Powered by server-side MongoDB aggregation pipelines (`analyticsService.js`) with personal bests, improvement deltas, average seconds per question (pacing), Recharts trend graphs with a 3-session moving average, strong/weak topic analysis, company breakdowns, and difficulty stats.
+- **Searchable Interview History**: Search past sessions by company or role, filter by difficulty, and sort by date or score.
+- **Client-Side PDF Reports**: **Download report** action on Feedback and History builds an A4 multi-section PDF (`jsPDF`) containing scores, questions, submitted answers, pacing, voice metrics, and improvements.
+- **4-Week AI Study Roadmap**: Generates a week-by-week plan from an analytics snapshot (`roadmapService.js`) with interactive daily completion checklists (`progressPct`) and curated resource priorities.
 
-### Analytics, History, Reports & AI Roadmap
-- **Dashboard & Analytics**: Server-side MongoDB aggregations power score KPIs, recent improvement delta, average pacing (`seconds` per question), interactive Recharts trend charts (with a 3-session moving average), strong/weak topic analysis, company stats, and difficulty/category breakdowns.
-- **Interview History**: Searchable by company or role, filterable by difficulty, sortable by date or score, with full session review.
-- **PDF Report Export**: **Download report** buttons on Feedback and History generate multi-section A4 PDF summaries via `jsPDF` (`scores`, questions, user answers, pacing, voice delivery metrics, and improvements).
-- **AI 4-Week Study Roadmap**: Generates a personalized multi-week curriculum from an analytics snapshot (`POST /api/v1/roadmap/generate`), with prioritized resource links, weekly milestones, and interactive daily task checkboxes (`PATCH /api/v1/roadmap/:id/task/complete`).
-
-### Account, Security & Theme System
-- **Authentication & Demo Access**: Email/password registration and login using `bcryptjs` password hashing, `HttpOnly` JWT cookies, live password strength indicator, **One-Click Demo User** login (`POST /api/v1/auth/demo`), and password updates (`PATCH /api/v1/auth/update-password`) validated with Joi.
-- **Themes & Layout**: Light (default), Dark, and System theme modes persisted without initial load flash, collapsible desktop sidebar, mobile drawer, and public `/features` overview.
-- **API Hardening & Observability**: Express `trust proxy` (`1` hop), Helmet headers, allowlisted CORS with credentials, `100kb` JSON body limit, per-user rate limiters (`express-rate-limit`) split across interview creation (`10 / 15m`), submissions (`50 / 15m`), and roadmap generation (`10 / 15m`), plus structured JSON request & AI telemetry logging (`backend/utils/logger.js`) recording latency, error codes, and token usage while redacting answers, transcripts, resumes, and secrets.
+### Account, UI & Public Catalog
+- **Authentication & Demo Access**: Register/login with live password strength feedback, change password securely (`PATCH /api/v1/auth/update-password`), or explore immediately via **One-Click Demo User** (`POST /api/v1/auth/demo`).
+- **Themes & Navigation**: Light (default), Dark, and System themes persisted without initial-load flash, collapsible desktop sidebar, mobile drawer, and a public `/features` directory searchable and filterable without signing in.
 
 ---
 
@@ -67,7 +54,7 @@ A public feature directory is available without signing in at `/features`.
 ```text
 +-------------------------------------------------------------------------+
 |                    React 19 + Vite Frontend (port 5173)                 |
-|  Auth/Demo | Dashboard & Analytics (Recharts) | Roadmap | PDF (jsPDF)   |
+|  Auth / Demo | Setup | Dashboard & Analytics (Recharts) | Roadmap | PDF |
 |  Interview Room: Text + Web Speech/Audio + Live Voice + Monaco Editor   |
 +------------------------------------+------------------------------------+
                                      |
@@ -93,11 +80,20 @@ A public feature directory is available without signing in at `/features`.
 
 ### API Route Groups (`/api/v1`)
 - `GET /api/v1/health` — Service health and environment status
-- `POST /api/v1/auth/register`, `/login`, `/demo`, `/logout`, `GET /me`, `PATCH /update-password` — Cookie-based authentication & account management
-- `POST /api/v1/interviews/start`, `/:id/submit`, `/:id/follow-up`, `/:id/next-question`, `/:id/code/run`, `/:id/code/submit`, `/:id/live/token`, `/:id/live/complete`, `/:id/complete`, `GET /:id` — Static, adaptive, coding, and live voice interview workflows
-- `GET /api/v1/history`, `GET /api/v1/history/:id` — Paginated and filterable past interview sessions
+- `POST /api/v1/auth/register`, `/login`, `/demo`, `/logout`, `GET /me`, `PATCH /update-password` — Cookie authentication and account management
+- `POST /api/v1/interviews/start`, `/:id/submit`, `/:id/follow-up`, `/:id/next-question`, `/:id/code/run`, `/:id/code/submit`, `/:id/live/token`, `/:id/live/complete`, `/:id/complete`, `GET /:id` — Static, adaptive, coding, and live voice interview orchestration
+- `GET /api/v1/history`, `GET /api/v1/history/:id` — Paginated, filterable session history
 - `GET /api/v1/analytics/dashboard`, `/overview`, `/trends`, `/topics`, `/companies`, `/breakdown` — MongoDB aggregation analytics
-- `POST /api/v1/roadmap/generate`, `GET /active`, `/history`, `/:id`, `PATCH /:id/task/complete`, `DELETE /:id` — Personalized roadmap management
+- `POST /api/v1/roadmap/generate`, `GET /active`, `/history`, `/:id`, `PATCH /:id/task/complete`, `DELETE /:id` — Personalized roadmap CRUD and progress updates
+
+---
+
+## Tech Stack
+
+- **Frontend**: React 19, Vite 8, React Router 7, Tailwind CSS, Axios, Lucide React, Recharts, `@monaco-editor/react`, `@google/genai`, `jsPDF`, Web Speech API, Web Audio API
+- **Backend**: Node.js (`>= 18`), Express 4, Mongoose 9, Joi, `jsonwebtoken`, `bcryptjs`, Multer, `pdf-parse`, Helmet, CORS, Morgan, `express-rate-limit`
+- **AI, Search & Sandbox**: `@google/genai`, `openai`, `@pinecone-database/pinecone`, `@xenova/transformers` (`all-MiniLM-L6-v2`), Judge0 CE / RapidAPI
+- **Infra & Quality**: MongoDB 7, Docker & Docker Compose, Nginx, Node built-in test runner (`node --test`), ESLint, GitHub Actions
 
 ---
 
@@ -110,14 +106,14 @@ InterviewForge/
 ├── docker-compose.dev.yml     # Local dev containers with hot reload
 ├── backend/
 │   ├── config/                # Env validation (env.js) & MongoDB connection
-│   ├── controllers/           # Route handlers (auth, interview, history, analytics, roadmap)
-│   ├── data/                  # Curated RAG seed data & question templates
-│   ├── middleware/            # JWT protect, Joi validate, Multer PDF upload, rate limiters, errorHandler
+│   ├── controllers/           # auth, interview, history, analytics, roadmap controllers
+│   ├── data/                  # RAG seed data & question templates
+│   ├── middleware/            # JWT protect, Joi validate, Multer memory upload, rate limiters, errorHandler
 │   ├── models/                # Mongoose schemas (User, Session, Roadmap)
-│   ├── rag/                   # Local MiniLM-L6-v2 embedder, Pinecone client, retriever & seeder
-│   ├── routes/                # Express routers for /api/v1/*
+│   ├── rag/                   # Local MiniLM-L6-v2 embedder, Pinecone vector store, retriever & seeder
+│   ├── routes/                # Express routers mounted under /api/v1
 │   ├── services/              # aiService, liveVoiceService, judge0Service, resumeService, analyticsService, roadmapService, demoUserService
-│   ├── tests/                 # node --test integration/unit suites (mocked AI)
+│   ├── tests/                 # node --test suites with mocked AI (auth, scoring, submission, logger)
 │   ├── utils/                 # AppError, prompt builders, responseParser, voiceMetrics, structured logger, cookies
 │   ├── validators/            # Joi schemas
 │   ├── .env.example
@@ -125,14 +121,14 @@ InterviewForge/
 │   └── Dockerfile.dev
 └── frontend/
     ├── src/
-    │   ├── api/               # Axios instance (credentials + interceptors)
-    │   ├── components/        # Reusable UI, Interview, Coding, Live Voice, Analytics, Roadmap & Layout components
+    │   ├── api/               # Axios client with cookie credentials and response interceptors
+    │   ├── components/        # UI primitives, Interview, Coding, Live Voice, Analytics, Roadmap & Layout components
     │   ├── context/           # AuthContext & ThemeContext
-    │   ├── data/              # featuresData.js (central catalog for /features)
+    │   ├── data/              # featuresData.js (source of truth for /features)
     │   ├── hooks/             # useAuth, useSpeechRecognition, useAudioLevel, useLiveVoiceSession, etc.
     │   ├── pages/             # Login, Register, Features, Dashboard, Setup, Interview, Feedback, History, Analytics, Roadmap, Settings
     │   └── utils/             # voiceMetrics, pcmAudio, pdfReportGenerator
-    ├── nginx.conf             # Production SPA fallback + /api reverse proxy
+    ├── nginx.conf             # Production SPA routing + /api proxy to backend:5000
     ├── Dockerfile
     └── Dockerfile.dev
 ```
@@ -142,9 +138,9 @@ InterviewForge/
 ## Local Setup
 
 ### Prerequisites
-- **Node.js** `>= 18` (Node `20` is used in Docker and GitHub Actions CI) and `npm`
-- **MongoDB** (local instance or MongoDB Atlas connection string)
-- An API key for **Google Gemini** (`GEMINI_API_KEY`) or **OpenAI** (`OPENAI_API_KEY`), unless running with `USE_AI_MOCK=true` *(note: `env.js` still requires `GEMINI_API_KEY` or `OPENAI_API_KEY` matching `AI_PROVIDER` at startup even when `USE_AI_MOCK=true`)*
+- **Node.js** `>= 18` (Node `20` is used in Docker and CI) and `npm`
+- **MongoDB** (local service or MongoDB Atlas)
+- **Gemini API key** (`GEMINI_API_KEY`) or **OpenAI API key** (`OPENAI_API_KEY`) matching `AI_PROVIDER`
 
 ### 1. Backend Setup
 
@@ -154,23 +150,19 @@ npm install
 cp .env.example .env
 ```
 
-Edit `backend/.env` with your MongoDB URI, `JWT_SECRET`, and AI provider credentials, then start the server:
+Update `backend/.env` with your `MONGODB_URI`, `JWT_SECRET`, and AI provider key, then start the server:
 
 ```bash
-# Development (with nodemon)
+# Development (nodemon)
 npm run dev
 
-# Or production start
+# Or standard start
 npm start
 ```
 
-Verify the backend health endpoint:
+Health check: `http://localhost:5000/api/v1/health`
 
-```bash
-curl http://localhost:5000/api/v1/health
-```
-
-Optional — seed the RAG dataset into MongoDB & Pinecone (requires `PINECONE_API_KEY` and `USE_RAG=true`):
+Optional — seed the RAG index into MongoDB & Pinecone (requires `PINECONE_API_KEY` and `USE_RAG=true`):
 
 ```bash
 npm run seed:rag
@@ -178,7 +170,7 @@ npm run seed:rag
 
 ### 2. Frontend Setup
 
-In a separate terminal:
+In a second terminal:
 
 ```bash
 cd frontend
@@ -186,13 +178,13 @@ npm install
 npm run dev
 ```
 
-Vite serves the app on `http://localhost:5173` and proxies `/api` requests to `http://localhost:5000` by default (configurable via `VITE_PROXY_TARGET` or `VITE_API_URL`).
+Vite runs at `http://localhost:5173` and proxies `/api` requests to `http://localhost:5000`.
 
 ---
 
 ## Running with Docker
 
-Docker runs **MongoDB 7**, the **Express backend**, and the **React frontend** on an isolated bridge network with persistent MongoDB volumes. Secrets are injected from `backend/.env` at runtime and excluded from Docker images via `.dockerignore`.
+Docker runs **MongoDB 7**, the **Express backend**, and the **React frontend** on an isolated bridge network with persistent MongoDB storage. Runtime environment variables are loaded from `backend/.env` and excluded from image builds via `.dockerignore`.
 
 ### Production-Style Stack (Nginx + Express + MongoDB)
 
@@ -200,9 +192,9 @@ Docker runs **MongoDB 7**, the **Express backend**, and the **React frontend** o
 docker compose up --build
 ```
 
-- **Frontend**: `http://localhost:5173` (Nginx serves the production Vite build and proxies `/api/` to `backend:5000`)
+- **Frontend**: `http://localhost:5173` (Nginx serves the compiled Vite bundle and proxies `/api/` to `backend:5000`)
 - **Backend API**: `http://localhost:5000/api/v1/health`
-- **MongoDB**: `localhost:27017` (persisted in the `mongodb_data` volume; Compose automatically sets `MONGODB_URI` to `mongodb://mongodb:27017/interviewforge` inside the container)
+- **MongoDB**: `localhost:27017` (`mongodb_data` persistent volume; Compose overrides `MONGODB_URI` to `mongodb://mongodb:27017/interviewforge`)
 
 ### Hot-Reload Development Stack
 
@@ -210,25 +202,16 @@ docker compose up --build
 docker compose -f docker-compose.dev.yml up --build
 ```
 
-Mounts `./backend` and `./frontend` source directories into Node 20 containers running `nodemon` (`5000`) and Vite HMR (`5173`).
+Mounts `./backend` and `./frontend` source directories with `nodemon` (`5000`) and Vite HMR (`5173`).
 
-### Common Docker Commands
+### Useful Commands
 
 ```bash
-# Start in detached mode
-docker compose up --build -d
-
-# Check status and logs
-docker compose ps
-docker compose logs -f
-
-# Stop containers (keep MongoDB data)
-docker compose down
-
-# Stop containers and remove database volume
-docker compose down -v
-
-# Clean rebuild
+docker compose up --build -d              # Run detached
+docker compose ps                         # Inspect service health
+docker compose logs -f                    # Stream logs
+docker compose down                       # Stop containers (keeps database volume)
+docker compose down -v                    # Stop containers and remove database volume
 docker compose build --no-cache && docker compose up -d
 ```
 
@@ -238,55 +221,55 @@ docker compose build --no-cache && docker compose up -d
 
 ### Backend (`backend/.env`)
 
-Defined and validated in `backend/config/env.js` (template in `backend/.env.example`):
+Validated on startup in `backend/config/env.js` (template in `backend/.env.example`):
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
-| `PORT` | No | `5000` | HTTP port for the Express server |
+| `PORT` | No | `5000` | Express HTTP port |
 | `NODE_ENV` | No | `development` | `development`, `production`, or `test` |
 | `CLIENT_URL` | No | `https://interview-forge-omega.vercel.app` (`.env.example`: `http://localhost:5173`) | Allowed CORS origin alongside `http://localhost:5173` and `http://localhost:3000` |
-| `MONGODB_URI` | **Yes** | — | MongoDB connection string (`docker-compose*.yml` overrides to `mongodb://mongodb:27017/interviewforge`) |
-| `JWT_SECRET` | **Yes** | — | Secret used to sign and verify JWT session cookies |
-| `JWT_EXPIRES_IN` | No | `7d` | JWT expiration duration |
-| `AI_PROVIDER` | No | `openai` | Active LLM provider: `openai` or `gemini` |
+| `MONGODB_URI` | **Yes** | — | MongoDB connection URI (`docker-compose*.yml` overrides to `mongodb://mongodb:27017/interviewforge`) |
+| `JWT_SECRET` | **Yes** | — | Secret key for signing JWT auth cookies |
+| `JWT_EXPIRES_IN` | No | `7d` | JWT token lifetime |
+| `AI_PROVIDER` | No | `openai` | Active AI backend: `openai` or `gemini` |
 | `OPENAI_API_KEY` | Conditional | `""` | Required when `AI_PROVIDER=openai` |
-| `OPENAI_REALTIME_MODEL` | No | `gpt-realtime` | Model used for OpenAI Realtime Live Voice sessions |
+| `OPENAI_REALTIME_MODEL` | No | `gpt-realtime` | Model for OpenAI Realtime Live Voice |
 | `GEMINI_API_KEY` | Conditional | `""` | Required when `AI_PROVIDER=gemini` |
-| `GEMINI_MODEL` | No | `gemini-3.5-flash-lite` | Gemini model used for question generation, grading, follow-ups, and roadmaps |
-| `GEMINI_LIVE_MODEL` | No | `models/gemini-2.5-flash-native-audio-preview-12-2025` | Model used for Gemini Live API voice sessions |
-| `LIVE_VOICE_MAX_SECONDS` | No | `600` | Max duration (in seconds, clamped `60–1800`) for a Live Voice session |
-| `USE_AI_MOCK` | No | `false` | Set `true` to use deterministic mock AI responses instead of calling Gemini/OpenAI |
-| `USE_RAG` | No | `false` | Set `true` to enable Pinecone + `all-MiniLM-L6-v2` question retrieval |
-| `PINECONE_API_KEY` | No | `""` | Pinecone API key (used when `USE_RAG=true` or seeding vectors) |
-| `PINECONE_INDEX_NAME` | No | `interviewforge-questions` | Pinecone index name for 384-dim question embeddings |
-| `RATE_LIMIT_WINDOW_MS` | No | `900000` | General API rate-limiter window in milliseconds (15 min default) |
-| `RATE_LIMIT_MAX` | No | `100` | Max requests per IP in `RATE_LIMIT_WINDOW_MS` for general routes |
-| `JUDGE0_API_URL` | No | `https://ce.judge0.com` | Base URL for Judge0 code execution API (backend only) |
-| `JUDGE0_API_KEY` | No | `""` | Optional auth token or RapidAPI key for Judge0 |
-| `JUDGE0_API_HOST` | No | `""` | Optional `X-RapidAPI-Host` header (set when using Judge0 via RapidAPI) |
-| `DOCKER_MONGODB_URI` | No | `mongodb://mongodb:27017/interviewforge` | Optional override read by `docker-compose.yml` and `docker-compose.dev.yml` |
-| `ENABLE_TEST_LOGS` | No | `""` | Set `true` during tests to print structured JSON logs from `logger.js` |
+| `GEMINI_MODEL` | No | `gemini-3.5-flash-lite` | Model for question generation, grading, follow-ups, and roadmaps |
+| `GEMINI_LIVE_MODEL` | No | `models/gemini-2.5-flash-native-audio-preview-12-2025` | Model for Gemini Live API audio sessions |
+| `LIVE_VOICE_MAX_SECONDS` | No | `600` | Max Live Voice session duration in seconds (clamped `60–1800`) |
+| `USE_AI_MOCK` | No | `false` | Set `true` to use deterministic mock AI outputs locally |
+| `USE_RAG` | No | `false` | Set `true` to enable Pinecone + `all-MiniLM-L6-v2` retrieval |
+| `PINECONE_API_KEY` | No | `""` | Pinecone API key when `USE_RAG=true` or running `npm run seed:rag` |
+| `PINECONE_INDEX_NAME` | No | `interviewforge-questions` | Pinecone index name for 384-dim embeddings |
+| `RATE_LIMIT_WINDOW_MS` | No | `900000` | General API rate-limiter window in ms (15 min default) |
+| `RATE_LIMIT_MAX` | No | `100` | Max general requests per IP in `RATE_LIMIT_WINDOW_MS` |
+| `JUDGE0_API_URL` | No | `https://ce.judge0.com` | Backend Judge0 execution endpoint |
+| `JUDGE0_API_KEY` | No | `""` | Optional `X-Auth-Token` or RapidAPI key for Judge0 |
+| `JUDGE0_API_HOST` | No | `""` | Optional `X-RapidAPI-Host` header for RapidAPI Judge0 |
+| `DOCKER_MONGODB_URI` | No | `mongodb://mongodb:27017/interviewforge` | Optional MongoDB URI override used by Docker Compose |
+| `ENABLE_TEST_LOGS` | No | `""` | Set `true` during tests to print JSON logs from `logger.js` |
 
 ### Frontend (`frontend/.env*`)
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
-| `VITE_API_URL` | No | `http://localhost:5000/api/v1` | Backend API base URL used by Axios (`docker-compose*.yml` passes `/api/v1`; `frontend/.env.production` sets the deployed Render API URL) |
-| `VITE_PROXY_TARGET` | No | `http://localhost:5000` | Vite dev server proxy target for `/api` (`docker-compose.dev.yml` sets `http://backend:5000`) |
+| `VITE_API_URL` | No | `http://localhost:5000/api/v1` | API base URL used by Axios (`docker-compose*.yml` passes `/api/v1`; `frontend/.env.production` sets the deployed backend URL) |
+| `VITE_PROXY_TARGET` | No | `http://localhost:5000` | Vite dev server `/api` proxy target (`docker-compose.dev.yml` sets `http://backend:5000`) |
 
 ---
 
 ## Testing & CI
 
 ### Backend Tests
-Runs Node's built-in test runner with mocked AI calls (`backend/tests/auth.test.js`, `scoring.test.js`, `submission.test.js`, `logger.test.js`):
+Runs mocked-AI suites covering auth, deterministic scoring, concurrency-safe submission, and log redaction (`backend/tests/auth.test.js`, `scoring.test.js`, `submission.test.js`, `logger.test.js`):
 
 ```bash
 cd backend
 npm test
 ```
 
-### Frontend Lint & Production Build
+### Frontend Lint & Build
 
 ```bash
 cd frontend
@@ -294,7 +277,7 @@ npm run lint
 npm run build
 ```
 
-### GitHub Actions Workflow
-`.github/workflows/ci.yml` runs on pushes and pull requests to `main` and `master`:
-1. **Backend Tests**: Node 20, `npm ci`, `npm test`
-2. **Frontend Lint & Build**: Node 20, `npm ci`, `npm run lint`, `npm run build`
+### GitHub Actions CI
+`.github/workflows/ci.yml` automatically runs on pushes and pull requests to `main` and `master`:
+1. **Backend Tests**: Node 20 -> `npm ci` -> `npm test`
+2. **Frontend Lint & Build**: Node 20 -> `npm ci` -> `npm run lint` -> `npm run build`
