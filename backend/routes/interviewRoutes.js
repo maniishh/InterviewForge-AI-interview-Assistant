@@ -13,6 +13,7 @@ const {
 const {
   startInterviewSchema,
   submitAnswerSchema,
+  submitFollowUpSchema,
 } = require('../validators/interviewValidator');
 
 router.use(protect);
@@ -29,6 +30,19 @@ router.post(
   submitAnswerLimiter,
   validate(submitAnswerSchema),
   interviewController.submitAnswer
+);
+
+router.post(
+  '/:id/follow-up',
+  submitAnswerLimiter,
+  validate(submitFollowUpSchema),
+  interviewController.submitFollowUp
+);
+
+router.post(
+  '/:id/next-question',
+  submitAnswerLimiter,
+  interviewController.generateNextQuestion
 );
 
 router.post(

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Mic, Type, RotateCcw, Send, Edit3, Volume2, Square, AlertTriangle } from 'lucide-react';
 import useSpeechToText from '../../hooks/useSpeechToText';
 import useVoiceRecorder from '../../hooks/useVoiceRecorder';
@@ -80,16 +80,9 @@ const VoiceAnswerInput = ({
   onAnswer,
   onDraftChange,
   isSubmitting = false,
-  questionIndex = 0,
   disabled = false,
   initialAnswer = '',
 }) => {
-  const [inputMode, setInputMode] = useState(initialAnswer ? 'text' : 'voice');
-  const [phase, setPhase] = useState('idle');
-  const [textAnswer, setTextAnswer] = useState(initialAnswer || '');
-  const [isEditing, setIsEditing] = useState(false);
-  const [editDraft, setEditDraft] = useState('');
-
   const {
     transcript,
     interimText,
@@ -101,6 +94,13 @@ const VoiceAnswerInput = ({
     resetTranscript,
   } = useSpeechToText({ language: 'en-US', continuous: true });
 
+  const [inputMode, setInputMode] = useState(() =>
+    initialAnswer || !isSupported ? 'text' : 'voice'
+  );
+  const [textAnswer, setTextAnswer] = useState(initialAnswer || '');
+  const [isEditing, setIsEditing] = useState(false);
+  const [editDraft, setEditDraft] = useState('');
+
   const {
     audioLevel,
     hasPermission,
@@ -110,36 +110,13 @@ const VoiceAnswerInput = ({
     stopMonitoring,
   } = useVoiceRecorder();
 
-  useEffect(() => {
-    stopListening();
-    stopMonitoring();
-    resetTranscript();
-    setPhase('idle');
-    setTextAnswer(initialAnswer || '');
-    setIsEditing(false);
-    setEditDraft('');
-  }, [questionIndex]);
-
-  useEffect(() => {
-    if (isListening) {
-      setPhase('listening');
-      startMonitoring();
-    } else if (phase === 'listening') {
-      stopMonitoring();
-      setPhase(transcript ? 'reviewing' : 'idle');
-    }
-  }, [isListening]);
-
-  useEffect(() => {
-    if (!isSupported && inputMode === 'voice') {
-      setInputMode('text');
-    }
-  }, [isSupported, inputMode]);
+  const phase = isListening ? 'listening' : transcript ? 'reviewing' : 'idle';
 
   const handleMicClick = async () => {
     if (disabled || isSubmitting) return;
-    if (phase === 'listening') {
+    if (isListening) {
       stopListening();
+      stopMonitoring();
       return;
     }
     if (hasPermission === null) {
@@ -149,6 +126,7 @@ const VoiceAnswerInput = ({
     resetTranscript();
     setIsEditing(false);
     startListening();
+    startMonitoring();
   };
 
   const handleSubmit = () => {
@@ -164,8 +142,8 @@ const VoiceAnswerInput = ({
 
   const handleReset = () => {
     stopListening();
+    stopMonitoring();
     resetTranscript();
-    setPhase('idle');
     setIsEditing(false);
     setEditDraft('');
   };

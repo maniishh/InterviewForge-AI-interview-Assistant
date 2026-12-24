@@ -11,6 +11,7 @@ import {
   Lightbulb,
   AlertCircle,
   RotateCcw,
+  TrendingUp,
 } from 'lucide-react';
 import useInterview from '../hooks/useInterview';
 import Button from '../components/ui/Button';
@@ -87,6 +88,7 @@ const Setup = () => {
     jobRole: '',
     difficulty: 'medium',
     questionCount: 5,
+    mode: 'static',
   });
   const [errors, setErrors] = useState({});
   const [showCompanySuggestions, setShowCompanySuggestions] = useState(false);
@@ -368,6 +370,52 @@ const Setup = () => {
                 </p>
               </div>
             </div>
+
+            <div className="h-px bg-border" />
+
+            {/* Adaptive Difficulty Toggle */}
+            <div className="flex items-start justify-between gap-4 p-4 rounded-xl bg-base border border-border">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <TrendingUp size={14} className="text-accent" />
+                  <span className="text-xs font-semibold text-text-primary uppercase tracking-wider">
+                    Adaptive Mode
+                  </span>
+                  <Badge variant={form.mode === 'adaptive' ? 'accent' : 'default'}>
+                    {form.mode === 'adaptive' ? 'Enabled' : 'Optional'}
+                  </Badge>
+                </div>
+                <p className="text-xs text-text-muted leading-relaxed">
+                  {form.mode === 'adaptive'
+                    ? 'Generates one question at a time: raises difficulty on scores of 8+ and lowers it below 5.'
+                    : 'Off by default (Static Mode generates all questions upfront at your selected difficulty).'}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={form.mode === 'adaptive'}
+                aria-label="Toggle adaptive interview mode"
+                onClick={() =>
+                  setForm((p) => ({
+                    ...p,
+                    mode: p.mode === 'adaptive' ? 'static' : 'adaptive',
+                  }))
+                }
+                className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full border transition-colors duration-200 focus:outline-none ${
+                  form.mode === 'adaptive'
+                    ? 'bg-accent border-accent'
+                    : 'bg-surface border-border-strong'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                    form.mode === 'adaptive' ? 'translate-x-5' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
           </Card>
         </div>
 
@@ -386,9 +434,14 @@ const Setup = () => {
                   {form.jobRole.trim() || 'Select or enter a job role'}
                 </p>
               </div>
-              <Badge variant={selectedDifficulty.badgeVariant}>
-                {selectedDifficulty.label}
-              </Badge>
+              <div className="flex flex-col items-end gap-1.5">
+                <Badge variant={selectedDifficulty.badgeVariant}>
+                  {selectedDifficulty.label}
+                </Badge>
+                {form.mode === 'adaptive' && (
+                  <Badge variant="accent">Adaptive</Badge>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -409,7 +462,9 @@ const Setup = () => {
             <div className="space-y-2.5">
               <p className="text-xs font-semibold text-text-primary">What&apos;s included</p>
               {[
-                'RAG-contextualized company & role prompts',
+                form.mode === 'adaptive'
+                  ? 'Real-time adaptive difficulty (step up ≥ 8, down < 5)'
+                  : 'RAG-contextualized company & role prompts',
                 'Voice speech-to-text or typed answers',
                 '4-dimension AI evaluation after each answer',
               ].map((item) => (
@@ -459,7 +514,11 @@ const Setup = () => {
                 className="w-full"
                 size="lg"
                 isLoading={isStarting}
-                loadingText="Generating questions... (up to 60s)"
+                loadingText={
+                  form.mode === 'adaptive'
+                    ? 'Generating first question...'
+                    : 'Generating questions... (up to 60s)'
+                }
                 rightIcon={<ChevronRight size={17} />}
               >
                 Start Interview

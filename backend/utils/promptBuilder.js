@@ -129,6 +129,62 @@ You MUST respond with ONLY a valid JSON object. No markdown, no explanation.
     { role: 'user',   content: userPrompt   },
   ];
 },
+
+buildSingleQuestionPrompt({
+  company,
+  jobRole,
+  difficulty = 'medium',
+  questionType = 'technical',
+  questionIndex = 0,
+  totalQuestions = 5,
+  previousQuestions = [],
+  ragContext = '',
+}) {
+  const style  = getCompanyStyle(company);
+  const config = DIFFICULTY_CONFIG[difficulty] || DIFFICULTY_CONFIG.medium;
+
+  const ragSection = ragContext
+    ? `\nREAL ${company.toUpperCase()} INTERVIEW QUESTIONS (use as style reference):
+${ragContext}
+
+Generate a NEW question INSPIRED by the above examples — same difficulty,
+same style, same company culture. Do NOT copy them directly.\n`
+    : '';
+
+  const previousSection = previousQuestions.length > 0
+    ? `\nPREVIOUSLY ASKED QUESTIONS (do NOT repeat or overlap with these):
+${previousQuestions.map((q, i) => `${i + 1}. [${q.type}${q.difficulty ? ` · ${q.difficulty}` : ''}] ${q.text}`).join('\n')}\n`
+    : '';
+
+  const systemPrompt = `You are a senior ${jobRole} interviewer at ${company} with 10+ years of hiring experience.
+
+COMPANY CONTEXT:
+${company} interviews focus on: ${style.focus}
+Desired candidate traits: ${style.traits}
+${ragSection}${previousSection}
+ADAPTIVE INTERVIEW STAGE:
+Question ${questionIndex + 1} of ${totalQuestions}
+DIFFICULTY: ${config.label}
+Target experience: ${config.experience}
+${config.instruction}
+
+TASK: Generate exactly ONE ${difficulty} "${questionType}" interview question tailored to ${company} and ${jobRole}.
+Make sure the question is meaningfully distinct from any previously asked questions.
+
+You MUST respond with ONLY a valid JSON object. No markdown, no explanation.
+{
+  "text": "The full question text",
+  "type": "${questionType}",
+  "category": "Short category label"
+}`;
+
+  const userPrompt = `Generate 1 ${difficulty} ${questionType} interview question (question ${questionIndex + 1} of ${totalQuestions}) for a ${jobRole} candidate at ${company}. Return only JSON.`;
+
+  return [
+    { role: 'system', content: systemPrompt },
+    { role: 'user',   content: userPrompt   },
+  ];
+},
 buildEvaluationPrompt({ question, answer, company, jobRole, referenceContext }) {
   const style = getCompanyStyle(company);
 
@@ -265,6 +321,33 @@ JSON SCHEMA:
 "${answer || '[The candidate did not provide an answer — score accordingly]'}"
 
 Evaluate this answer objectively and return only the JSON.`;
+
+  return [
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: userPrompt },
+  ];
+},
+
+buildFollowUpPrompt({ question, answer, evaluation, company, jobRole }) {
+  const systemPrompt = `You are a senior ${jobRole} interviewer at ${company}.
+The candidate answered a ${question.type} question (${question.category || 'General'}) and scored ${evaluation.overallScore}/10.
+
+WEAK POINTS IDENTIFIED:
+- Feedback: ${evaluation.feedback}
+- Improvements needed: ${evaluation.improvements || 'Lacked technical depth or specific trade-offs.'}
+
+TASK:
+Ask ONE concise, focused follow-up question that directly probes the weak points or missing details in the candidate's answer. Do not repeat the original question verbatim.
+
+Respond with ONLY valid JSON:
+{
+  "question": "<single focused follow-up question>"
+}`;
+
+  const userPrompt = `Original question: "${question.text}"
+Candidate's answer: "${answer}"
+
+Generate one targeted follow-up question addressing the gaps above.`;
 
   return [
     { role: 'system', content: systemPrompt },

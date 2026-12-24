@@ -50,6 +50,44 @@ const responseParser = {
     }
   },
 
+  _normalizeQuestionEntry(q, index, difficulty) {
+    if (!q || typeof q !== 'object') {
+      throw AppError.internal(`AI returned an invalid question entry at position ${index + 1}`);
+    }
+
+    const text = typeof q.text === 'string' ? q.text.trim() : '';
+    if (!text) {
+      throw AppError.internal(`AI returned empty text for question ${index + 1}`);
+    }
+
+    const normalizedType =
+      typeof q.type === 'string'
+        ? q.type.trim().toLowerCase().replace(/[\s_]+/g, '-')
+        : '';
+    if (!VALID_QUESTION_TYPES.includes(normalizedType)) {
+      throw AppError.internal(`AI returned an invalid question type for question ${index + 1}`);
+    }
+
+    const entry = {
+      text,
+      type: normalizedType,
+      category:
+        typeof q.category === 'string' && q.category.trim()
+          ? q.category.trim()
+          : 'General',
+      orderIndex:
+        typeof q.orderIndex === 'number' && Number.isFinite(q.orderIndex)
+          ? q.orderIndex
+          : index,
+    };
+
+    if (difficulty) {
+      entry.difficulty = difficulty;
+    }
+
+    return entry;
+  },
+
   parseQuestions(rawText) {
     const parsed = this.extractJSON(rawText);
 
@@ -59,37 +97,25 @@ const responseParser = {
       throw AppError.internal('AI did not return a valid questions array');
     }
 
-    return questions.map((q, index) => {
-      if (!q || typeof q !== 'object') {
-        throw AppError.internal(`AI returned an invalid question entry at position ${index + 1}`);
-      }
+    return questions.map((q, index) => this._normalizeQuestionEntry(q, index));
+  },
 
-      const text = typeof q.text === 'string' ? q.text.trim() : '';
-      if (!text) {
-        throw AppError.internal(`AI returned empty text for question ${index + 1}`);
-      }
+  parseSingleQuestion(rawText, { orderIndex = 0, difficulty } = {}) {
+    const parsed = this.extractJSON(rawText);
 
-      const normalizedType =
-        typeof q.type === 'string'
-          ? q.type.trim().toLowerCase().replace(/[\s_]+/g, '-')
-          : '';
-      if (!VALID_QUESTION_TYPES.includes(normalizedType)) {
-        throw AppError.internal(`AI returned an invalid question type for question ${index + 1}`);
-      }
+    const candidate = Array.isArray(parsed)
+      ? parsed[0]
+      : Array.isArray(parsed?.questions)
+      ? parsed.questions[0]
+      : parsed?.question && typeof parsed.question === 'object'
+      ? parsed.question
+      : parsed;
 
-      return {
-        text,
-        type: normalizedType,
-        category:
-          typeof q.category === 'string' && q.category.trim()
-            ? q.category.trim()
-            : 'General',
-        orderIndex:
-          typeof q.orderIndex === 'number' && Number.isFinite(q.orderIndex)
-            ? q.orderIndex
-            : index,
-      };
-    });
+    const normalized = this._normalizeQuestionEntry(candidate, orderIndex, difficulty);
+    return {
+      ...normalized,
+      orderIndex,
+    };
   },
 
   parseEvaluation(rawText) {
@@ -144,6 +170,24 @@ const responseParser = {
       suggestedAnswer: this._safeString(parsed.suggestedAnswer),
       evaluatedAt: new Date(),
     };
+  },
+
+  parseFollowUp(rawText) {
+    const parsed = this.extractJSON(rawText);
+
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw AppError.internal('AI returned an invalid follow-up question payload');
+    }
+
+    const questionText = this._safeString(
+      parsed.question ?? parsed.text ?? parsed.followUp
+    );
+
+    if (!questionText) {
+      throw AppError.internal('AI did not return a valid follow-up question');
+    }
+
+    return questionText;
   },
 
   _safeString(val, fallback = '') {

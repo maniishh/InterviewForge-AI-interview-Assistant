@@ -43,6 +43,13 @@ const startInterviewSchema = Joi.object({
       'number.min': 'Minimum 3 questions required',
       'number.max': 'Maximum 10 questions allowed',
     }),
+
+  mode: Joi.string()
+    .valid('static', 'adaptive')
+    .default('static')
+    .messages({
+      'any.only': 'Mode must be static or adaptive',
+    }),
 });
 
 const submitAnswerSchema = Joi.object({
@@ -67,4 +74,6 @@ const submitAnswerSchema = Joi.object({
     }),
 });
 
-module.exports = { startInterviewSchema, submitAnswerSchema };
+const submitFollowUpSchema = submitAnswerSchema;
+
+module.exports = { startInterviewSchema, submitAnswerSchema, submitFollowUpSchema };

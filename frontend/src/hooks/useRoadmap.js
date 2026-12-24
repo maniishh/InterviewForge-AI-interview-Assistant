@@ -22,8 +22,30 @@ const useRoadmap = () => {
   }, []);
 
   useEffect(() => {
-    fetchRoadmap();
-  }, [fetchRoadmap]);
+    let active = true;
+
+    (async () => {
+      try {
+        const { data } = await api.get('/roadmap/active');
+        if (active) {
+          setRoadmap(data.data.roadmap);
+          setError('');
+        }
+      } catch (err) {
+        if (active) {
+          setError(err.message || 'Failed to load roadmap');
+        }
+      } finally {
+        if (active) {
+          setIsLoading(false);
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const generateRoadmap = useCallback(async () => {
     setIsGenerating(true);
@@ -66,7 +88,7 @@ const useRoadmap = () => {
       const { data } = await api.patch(`/roadmap/${roadmapId}/task/complete`, { week, day });
       setRoadmap(prev => prev ? { ...prev, progressPct: data.data.progressPct } : prev);
       toast.success(`Task completed! Progress: ${data.data.progressPct}%`);
-    } catch (err) {
+    } catch {
       await fetchRoadmap();
       toast.error('Failed to mark task complete');
     }

@@ -11,6 +11,9 @@ import {
   ArrowLeft,
   Sparkles,
   RotateCcw,
+  CornerDownRight,
+  TrendingUp,
+  TrendingDown,
 } from 'lucide-react';
 import useInterview from '../hooks/useInterview';
 import Card from '../components/ui/Card';
@@ -38,25 +41,118 @@ const TYPE_CONFIG = {
   },
 };
 
+const DIFFICULTY_VARIANT = {
+  easy: 'success',
+  medium: 'accent',
+  hard: 'warning',
+};
+
+const EvaluationCard = ({ title, subtitle, evaluation, badgeText = 'Evaluated' }) => (
+  <Card className="p-6 sm:p-7 animate-slide-up" style={{ borderColor: 'var(--success-border)' }} elevated>
+    <div className="flex items-center justify-between gap-3 mb-6 pb-4 border-b border-border">
+      <div className="flex items-center gap-2">
+        <div className="w-7 h-7 rounded-lg border tone-success flex items-center justify-center">
+          <Sparkles size={14} />
+        </div>
+        <div>
+          <h2 className="text-sm font-bold text-text-primary">{title}</h2>
+          <p className="text-xs text-text-muted">{subtitle}</p>
+        </div>
+      </div>
+      <Badge variant="success">{badgeText}</Badge>
+    </div>
+
+    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pb-6 mb-6 border-b border-border">
+      <ScoreRing score={evaluation.technicalScore || 0} size={86} label="Technical" />
+      <ScoreRing score={evaluation.communicationScore || 0} size={86} label="Communication" />
+      <ScoreRing score={evaluation.depthScore || 0} size={86} label="Depth" />
+      <ScoreRing score={evaluation.overallScore || 0} size={86} label="Overall" />
+    </div>
+
+    <div className="space-y-4">
+      {[
+        {
+          icon: AlertCircle,
+          label: 'Feedback',
+          cls: 'tone-accent',
+          text: evaluation.feedback,
+        },
+        {
+          icon: CheckCircle2,
+          label: 'Strengths',
+          cls: 'tone-success',
+          text: evaluation.strengths,
+        },
+        {
+          icon: Lightbulb,
+          label: 'Improvements',
+          cls: 'tone-warning',
+          text: evaluation.improvements,
+        },
+      ].map(
+        ({ icon: Icon, label, cls, text }) =>
+          text && (
+            <div key={label} className="flex items-start gap-3">
+              <div className={`w-7 h-7 rounded-lg border flex items-center justify-center flex-shrink-0 mt-0.5 ${cls}`}>
+                <Icon size={14} />
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-text-primary mb-0.5">{label}</p>
+                <p className="text-sm text-text-muted leading-relaxed">{text}</p>
+              </div>
+            </div>
+          )
+      )}
+
+      {evaluation.suggestedAnswer && (
+        <div className="mt-2 p-4 rounded-xl bg-base border border-border">
+          <p className="text-xs font-semibold text-text-primary mb-1.5">
+            Ideal Answer Outline
+          </p>
+          <p className="text-sm text-text-muted leading-relaxed">
+            {evaluation.suggestedAnswer}
+          </p>
+        </div>
+      )}
+    </div>
+  </Card>
+);
+
 const Interview = () => {
   const navigate = useNavigate();
 
   const {
+    mode,
+    totalQuestions,
+    currentDifficulty,
+    currentDifficultyChange,
+    needsNextQuestion,
     questions,
     currentIndex,
     currentQuestion,
     currentAnswer,
     currentDraft,
     currentEvaluation,
+    currentFollowUp,
+    currentFollowUpDraft,
+    hasPendingFollowUp,
+    pendingFollowUpCount,
     isLastQuestion,
     answeredCount,
     allAnswered,
     progress,
     isSubmitting,
+    isSubmittingFollowUp,
+    isGeneratingNext,
     isCompleting,
     submitError,
+    followUpError,
+    nextQuestionError,
     submitAnswer,
+    submitFollowUp,
+    generateNextQuestion,
     updateDraftAnswer,
+    updateFollowUpDraft,
     goToNext,
     goToPrev,
     completeInterview,
@@ -78,6 +174,7 @@ const Interview = () => {
   }, []);
 
   const submitted = !!currentEvaluation;
+  const followUpSubmitted = Boolean(currentFollowUp?.evaluation);
 
   const formatTime = (s) => {
     const m = Math.floor(s / 60);
@@ -89,9 +186,19 @@ const Interview = () => {
     await submitAnswer(answerText);
   };
 
+  const handleFollowUpAnswer = async (answerText) => {
+    await submitFollowUp(answerText);
+  };
+
   if (!currentQuestion) return null;
 
   const typeConfig = TYPE_CONFIG[currentQuestion.type] || TYPE_CONFIG.technical;
+  const totalCount = totalQuestions || questions.length;
+  const activeDifficulty = currentQuestion.difficulty || currentDifficulty;
+  const isStepUp =
+    currentDifficultyChange &&
+    ((currentDifficultyChange.from === 'easy' && currentDifficultyChange.to !== 'easy') ||
+      (currentDifficultyChange.from === 'medium' && currentDifficultyChange.to === 'hard'));
 
   return (
     <div className="min-h-screen bg-base flex flex-col">
@@ -111,9 +218,19 @@ const Interview = () => {
               <span className="text-xs font-semibold text-text-primary">
                 Question{' '}
                 <span className="font-mono text-accent">{currentIndex + 1}</span>
-                <span className="text-text-muted"> / {questions.length}</span>
+                <span className="text-text-muted"> / {totalCount}</span>
               </span>
               <Badge variant={typeConfig.variant}>{typeConfig.label}</Badge>
+              {mode === 'adaptive' && (
+                <>
+                  <Badge variant={DIFFICULTY_VARIANT[activeDifficulty] || 'accent'} className="capitalize">
+                    {activeDifficulty}
+                  </Badge>
+                  <Badge variant="accent" className="hidden sm:inline-flex">
+                    Adaptive
+                  </Badge>
+                </>
+              )}
               {currentQuestion.category && (
                 <Badge variant="default" className="hidden sm:inline-flex">
                   {currentQuestion.category}
@@ -131,7 +248,7 @@ const Interview = () => {
               <span className="font-mono font-semibold" style={{ color: 'var(--success-text)' }}>
                 {answeredCount}
               </span>
-              /{questions.length} answered
+              /{totalCount} answered
             </div>
             <ThemeToggle variant="icon" />
           </div>
@@ -168,10 +285,10 @@ const Interview = () => {
 
         <Card className="p-6 animate-slide-up space-y-4">
           <VoiceAnswerInput
+            key={currentIndex}
             onAnswer={handleAnswer}
             onDraftChange={updateDraftAnswer}
             isSubmitting={isSubmitting}
-            questionIndex={currentIndex}
             disabled={submitted}
             initialAnswer={currentAnswer || currentDraft}
           />
@@ -204,74 +321,132 @@ const Interview = () => {
         </Card>
 
         {currentEvaluation && (
-          <Card className="p-6 sm:p-7 animate-slide-up" style={{ borderColor: 'var(--success-border)' }} elevated>
-            <div className="flex items-center justify-between gap-3 mb-6 pb-4 border-b border-border">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg border tone-success flex items-center justify-center">
-                  <Sparkles size={14} />
-                </div>
-                <div>
-                  <h2 className="text-sm font-bold text-text-primary">AI Evaluation</h2>
-                  <p className="text-xs text-text-muted">Instant multi-dimension analysis</p>
-                </div>
+          <EvaluationCard
+            title="AI Evaluation"
+            subtitle="Instant multi-dimension analysis"
+            evaluation={currentEvaluation}
+          />
+        )}
+
+        {mode === 'adaptive' && currentDifficultyChange && (
+          <Card
+            className={`p-4 flex items-center justify-between gap-3 border animate-fade-in ${
+              isStepUp ? 'tone-success' : 'tone-warning'
+            }`}
+          >
+            <div className="flex items-center gap-2.5 text-xs">
+              {isStepUp ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
+              <div>
+                <span className="font-semibold">
+                  Adaptive Difficulty Adjusted:{' '}
+                  <span className="capitalize">{currentDifficultyChange.from}</span> →{' '}
+                  <span className="capitalize">{currentDifficultyChange.to}</span>
+                </span>
+                {currentDifficultyChange.reason && (
+                  <p className="opacity-90 mt-0.5">{currentDifficultyChange.reason}</p>
+                )}
               </div>
-              <Badge variant="success">Evaluated</Badge>
             </div>
+            <Badge variant={DIFFICULTY_VARIANT[currentDifficultyChange.to] || 'accent'} className="capitalize">
+              Next: {currentDifficultyChange.to}
+            </Badge>
+          </Card>
+        )}
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pb-6 mb-6 border-b border-border">
-              <ScoreRing score={currentEvaluation.technicalScore || 0} size={86} label="Technical" />
-              <ScoreRing score={currentEvaluation.communicationScore || 0} size={86} label="Communication" />
-              <ScoreRing score={currentEvaluation.depthScore || 0} size={86} label="Depth" />
-              <ScoreRing score={currentEvaluation.overallScore || 0} size={86} label="Overall" />
+        {nextQuestionError && needsNextQuestion && (
+          <div
+            role="alert"
+            className="p-4 rounded-xl border tone-danger flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertCircle size={16} className="flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-xs font-semibold">Failed to generate next adaptive question</p>
+                <p className="text-xs opacity-90 mt-0.5">{nextQuestionError}</p>
+              </div>
             </div>
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              isLoading={isGeneratingNext}
+              loadingText="Retrying..."
+              onClick={generateNextQuestion}
+              leftIcon={<RotateCcw size={13} />}
+            >
+              Generate Next Question
+            </Button>
+          </div>
+        )}
 
-            <div className="space-y-4">
-              {[
-                {
-                  icon: AlertCircle,
-                  label: 'Feedback',
-                  cls: 'tone-accent',
-                  text: currentEvaluation.feedback,
-                },
-                {
-                  icon: CheckCircle2,
-                  label: 'Strengths',
-                  cls: 'tone-success',
-                  text: currentEvaluation.strengths,
-                },
-                {
-                  icon: Lightbulb,
-                  label: 'Improvements',
-                  cls: 'tone-warning',
-                  text: currentEvaluation.improvements,
-                },
-              ].map(
-                ({ icon: Icon, label, cls, text }) =>
-                  text && (
-                    <div key={label} className="flex items-start gap-3">
-                      <div className={`w-7 h-7 rounded-lg border flex items-center justify-center flex-shrink-0 mt-0.5 ${cls}`}>
-                        <Icon size={14} />
-                      </div>
-                      <div>
-                        <p className="text-xs font-semibold text-text-primary mb-0.5">{label}</p>
-                        <p className="text-sm text-text-muted leading-relaxed">{text}</p>
-                      </div>
+        {/* Follow-Up Question Section (shown under original question when score < 7) */}
+        {currentFollowUp && (
+          <div className="pl-3 sm:pl-6 border-l-2 border-accent/40 space-y-5 animate-slide-up">
+            <Card className="p-6 sm:p-7" style={{ borderColor: 'var(--accent-border)' }}>
+              <div className="flex items-center justify-between gap-2 mb-4 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-lg border tone-accent flex items-center justify-center">
+                    <CornerDownRight size={14} />
+                  </div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-accent">
+                    Follow-Up Question · Q{currentIndex + 1}
+                  </span>
+                </div>
+                <Badge variant={followUpSubmitted ? 'success' : 'warning'}>
+                  {followUpSubmitted ? 'Follow-up Completed' : 'Required (Score < 7)'}
+                </Badge>
+              </div>
+
+              <p className="text-base sm:text-lg font-semibold text-text-primary leading-relaxed mb-5">
+                {currentFollowUp.questionText}
+              </p>
+
+              <VoiceAnswerInput
+                key={`followup-${currentIndex}`}
+                onAnswer={handleFollowUpAnswer}
+                onDraftChange={updateFollowUpDraft}
+                isSubmitting={isSubmittingFollowUp}
+                disabled={followUpSubmitted}
+                initialAnswer={currentFollowUp.answerText || currentFollowUpDraft}
+              />
+
+              {followUpError && !followUpSubmitted && (
+                <div
+                  role="alert"
+                  className="mt-4 p-4 rounded-xl border tone-danger flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <AlertCircle size={16} className="flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-xs font-semibold">
+                        Follow-up evaluation failed — your answer was preserved
+                      </p>
+                      <p className="text-xs opacity-90 mt-0.5">{followUpError}</p>
                     </div>
-                  )
-              )}
+                  </div>
 
-              {currentEvaluation.suggestedAnswer && (
-                <div className="mt-2 p-4 rounded-xl bg-base border border-border">
-                  <p className="text-xs font-semibold text-text-primary mb-1.5">
-                    Ideal Answer Outline
-                  </p>
-                  <p className="text-sm text-text-muted leading-relaxed">
-                    {currentEvaluation.suggestedAnswer}
-                  </p>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    onClick={() => handleFollowUpAnswer(currentFollowUpDraft)}
+                    disabled={isSubmittingFollowUp || !currentFollowUpDraft?.trim()}
+                    leftIcon={<RotateCcw size={13} />}
+                  >
+                    Retry
+                  </Button>
                 </div>
               )}
-            </div>
-          </Card>
+            </Card>
+
+            {currentFollowUp.evaluation && (
+              <EvaluationCard
+                title="Follow-Up AI Evaluation"
+                subtitle="Evaluated response to follow-up probe"
+                evaluation={currentFollowUp.evaluation}
+              />
+            )}
+          </div>
         )}
 
         <div className="flex items-center justify-between gap-4 pt-2 pb-8">
@@ -285,7 +460,7 @@ const Interview = () => {
           </Button>
 
           <div className="flex items-center gap-1.5">
-            {questions.map((_, i) => (
+            {Array.from({ length: totalCount }).map((_, i) => (
               <div
                 key={i}
                 className="h-2 rounded-full transition-all duration-300"
@@ -314,16 +489,20 @@ const Interview = () => {
               </Button>
             ) : (
               <Button variant="secondary" disabled>
-                Answer all questions first
+                {pendingFollowUpCount > 0
+                  ? 'Answer follow-up first'
+                  : 'Answer all questions first'}
               </Button>
             )
           ) : (
             <Button
               onClick={goToNext}
-              disabled={!submitted}
+              disabled={!submitted || hasPendingFollowUp || isGeneratingNext}
+              isLoading={isGeneratingNext}
+              loadingText="Generating next..."
               rightIcon={<ChevronRight size={16} />}
             >
-              Next Question
+              {hasPendingFollowUp ? 'Answer follow-up first' : 'Next Question'}
             </Button>
           )}
         </div>

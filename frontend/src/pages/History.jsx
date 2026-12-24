@@ -261,20 +261,30 @@ const History = () => {
                         </span>
                       </td>
                       <td className="py-4 px-4">
-                        <Badge
-                          variant={
-                            session.difficulty === 'hard'
-                              ? 'warning'
-                              : session.difficulty === 'medium'
-                              ? 'accent'
-                              : 'success'
-                          }
-                        >
-                          {session.difficulty}
-                        </Badge>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <Badge
+                            variant={
+                              session.difficulty === 'hard'
+                                ? 'warning'
+                                : session.difficulty === 'medium'
+                                ? 'accent'
+                                : 'success'
+                            }
+                          >
+                            {session.difficulty}
+                          </Badge>
+                          {session.mode === 'adaptive' && (
+                            <Badge variant="accent">Adaptive</Badge>
+                          )}
+                        </div>
                       </td>
                       <td className="py-4 px-4 text-xs font-mono text-text-muted">
                         {session.questions?.length || 0}
+                        {session.followUps?.length > 0 && (
+                          <span className="ml-1.5 text-[11px] text-accent">
+                            (+{session.followUps.length} follow-up{session.followUps.length !== 1 ? 's' : ''})
+                          </span>
+                        )}
                       </td>
                       <td className="py-4 px-4">
                         <span className={`px-2.5 py-1 rounded-lg border text-xs font-mono font-bold ${scoreCls}`}>
@@ -312,7 +322,7 @@ const History = () => {
                   className="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-elevated/60 transition-colors"
                 >
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-sm font-semibold text-text-primary truncate">
                         {session.company}
                       </span>
@@ -327,6 +337,9 @@ const History = () => {
                       >
                         {session.difficulty}
                       </Badge>
+                      {session.mode === 'adaptive' && (
+                        <Badge variant="accent">Adaptive</Badge>
+                      )}
                     </div>
                     <p className="text-xs text-text-muted mt-0.5 truncate">{session.jobRole}</p>
                     <p className="text-[11px] text-text-subtle mt-1">{dateStr}</p>

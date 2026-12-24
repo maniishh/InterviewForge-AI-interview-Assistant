@@ -38,6 +38,7 @@ const env = {
   AI_PROVIDER:    getEnv('AI_PROVIDER',    { defaultValue: 'openai' }),
   OPENAI_API_KEY: getEnv('OPENAI_API_KEY', { required: false, defaultValue: '' }),
   GEMINI_API_KEY: getEnv('GEMINI_API_KEY', { required: false, defaultValue: '' }),
+  GEMINI_MODEL:   getEnv('GEMINI_MODEL',   { required: false, defaultValue: 'gemini-3.5-flash-lite' }) || 'gemini-3.5-flash-lite',
  
 PINECONE_API_KEY:   getEnv('PINECONE_API_KEY',   { required: false, defaultValue: '' }),
 PINECONE_INDEX_NAME:getEnv('PINECONE_INDEX_NAME', { required: false, defaultValue: 'interviewforge-questions' }),

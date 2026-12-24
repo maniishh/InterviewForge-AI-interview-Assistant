@@ -70,6 +70,16 @@ const evaluationSchema = new mongoose.Schema({
   },
 }, { _id: false });
 
+// ── FOLLOW-UP SUBDOCUMENT ───────────────────────────────────────────────────
+const followUpSchema = new mongoose.Schema({
+  questionIndex: { type: Number, required: true },
+  questionText:  { type: String, required: true, trim: true },
+  answerText:    { type: String, default: '', trim: true },
+  evaluation:    evaluationSchema,
+  createdAt:     { type: Date, default: Date.now },
+  answeredAt:    { type: Date },
+}, { _id: false });
+
 // ── CODE SUBMISSION SUBDOCUMENT ─────────────────────────────────────────────
 const codeSubmissionSchema = new mongoose.Schema({
   questionIndex: { type: Number, required: true },
@@ -103,6 +113,7 @@ const sessionSchema = new mongoose.Schema(
     questions: [questionSchema],
     answers: [answerSchema],
     evaluations: [evaluationSchema],
+    followUps: [followUpSchema],
 
     overallScore: { type: Number, min: 0, max: 10 },
     avgTechnicalScore: { type: Number, min: 0, max: 10 },

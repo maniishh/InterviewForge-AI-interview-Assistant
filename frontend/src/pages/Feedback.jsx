@@ -13,6 +13,8 @@ import {
   ArrowRight,
   Clock,
   Layers,
+  CornerDownRight,
+  TrendingUp,
 } from 'lucide-react';
 import ScoreRing from '../components/ui/ScoreRing';
 import Card from '../components/ui/Card';
@@ -35,7 +37,65 @@ const derivePerformanceLabel = (score = 0) => {
   return 'Beginning';
 };
 
-const QuestionAccordion = ({ question, answer, evaluation, index }) => {
+const FeedbackDetails = ({ evaluation }) => (
+  <>
+    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-surface border border-border rounded-xl p-4">
+      <ScoreRing score={evaluation.technicalScore || 0} size={76} label="Technical" />
+      <ScoreRing score={evaluation.communicationScore || 0} size={76} label="Communication" />
+      <ScoreRing score={evaluation.depthScore || 0} size={76} label="Depth" />
+      <ScoreRing score={evaluation.overallScore || 0} size={76} label="Overall" />
+    </div>
+
+    <div className="space-y-3">
+      {[
+        {
+          icon: AlertCircle,
+          label: 'Feedback',
+          cls: 'tone-accent',
+          text: evaluation.feedback,
+        },
+        {
+          icon: CheckCircle2,
+          label: 'Strengths',
+          cls: 'tone-success',
+          text: evaluation.strengths,
+        },
+        {
+          icon: Lightbulb,
+          label: 'Areas for Improvement',
+          cls: 'tone-warning',
+          text: evaluation.improvements,
+        },
+      ].map(
+        ({ icon: Icon, label, cls, text }) =>
+          text && (
+            <div key={label} className="flex items-start gap-3">
+              <div className={`w-7 h-7 rounded-lg border flex items-center justify-center flex-shrink-0 mt-0.5 ${cls}`}>
+                <Icon size={14} />
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-text-primary">{label}</p>
+                <p className="text-sm text-text-muted leading-relaxed mt-0.5">{text}</p>
+              </div>
+            </div>
+          )
+      )}
+
+      {evaluation.suggestedAnswer && (
+        <div className="p-4 rounded-xl bg-surface border border-border">
+          <p className="text-xs font-semibold text-text-primary mb-1">
+            AI Suggested Answer Outline
+          </p>
+          <p className="text-xs sm:text-sm text-text-muted leading-relaxed">
+            {evaluation.suggestedAnswer}
+          </p>
+        </div>
+      )}
+    </div>
+  </>
+);
+
+const QuestionAccordion = ({ question, answer, evaluation, followUp, index }) => {
   const [open, setOpen] = useState(index === 0);
 
   const score = evaluation?.overallScore;
@@ -59,8 +119,27 @@ const QuestionAccordion = ({ question, answer, evaluation, index }) => {
             </p>
             <div className="flex items-center gap-2 mt-1.5 flex-wrap">
               <Badge variant={question.type}>{question.type}</Badge>
+              {question.difficulty && (
+                <Badge
+                  variant={
+                    question.difficulty === 'hard'
+                      ? 'warning'
+                      : question.difficulty === 'medium'
+                      ? 'accent'
+                      : 'success'
+                  }
+                  className="capitalize"
+                >
+                  {question.difficulty}
+                </Badge>
+              )}
               {question.category && (
                 <span className="text-xs text-text-muted">{question.category}</span>
+              )}
+              {followUp && (
+                <Badge variant="accent">
+                  <CornerDownRight size={11} /> Follow-up
+                </Badge>
               )}
             </div>
           </div>
@@ -91,62 +170,51 @@ const QuestionAccordion = ({ question, answer, evaluation, index }) => {
             </div>
           </div>
 
-          {evaluation && (
-            <>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-surface border border-border rounded-xl p-4">
-                <ScoreRing score={evaluation.technicalScore || 0} size={76} label="Technical" />
-                <ScoreRing score={evaluation.communicationScore || 0} size={76} label="Communication" />
-                <ScoreRing score={evaluation.depthScore || 0} size={76} label="Depth" />
-                <ScoreRing score={evaluation.overallScore || 0} size={76} label="Overall" />
-              </div>
+          {evaluation && <FeedbackDetails evaluation={evaluation} />}
 
-              <div className="space-y-3">
-                {[
-                  {
-                    icon: AlertCircle,
-                    label: 'Feedback',
-                    cls: 'tone-accent',
-                    text: evaluation.feedback,
-                  },
-                  {
-                    icon: CheckCircle2,
-                    label: 'Strengths',
-                    cls: 'tone-success',
-                    text: evaluation.strengths,
-                  },
-                  {
-                    icon: Lightbulb,
-                    label: 'Areas for Improvement',
-                    cls: 'tone-warning',
-                    text: evaluation.improvements,
-                  },
-                ].map(
-                  ({ icon: Icon, label, cls, text }) =>
-                    text && (
-                      <div key={label} className="flex items-start gap-3">
-                        <div className={`w-7 h-7 rounded-lg border flex items-center justify-center flex-shrink-0 mt-0.5 ${cls}`}>
-                          <Icon size={14} />
-                        </div>
-                        <div>
-                          <p className="text-xs font-semibold text-text-primary">{label}</p>
-                          <p className="text-sm text-text-muted leading-relaxed mt-0.5">{text}</p>
-                        </div>
-                      </div>
-                    )
-                )}
-
-                {evaluation.suggestedAnswer && (
-                  <div className="p-4 rounded-xl bg-surface border border-border">
-                    <p className="text-xs font-semibold text-text-primary mb-1">
-                      AI Suggested Answer Outline
-                    </p>
-                    <p className="text-xs sm:text-sm text-text-muted leading-relaxed">
-                      {evaluation.suggestedAnswer}
-                    </p>
-                  </div>
+          {/* Follow-up Question & Evaluation nested under the original question */}
+          {followUp && (
+            <div className="pl-4 border-l-2 border-accent/40 pt-2 space-y-4">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <CornerDownRight size={14} className="text-accent" />
+                  <span className="text-xs font-bold uppercase tracking-wider text-accent">
+                    Follow-Up Question
+                  </span>
+                </div>
+                {followUp.evaluation && (
+                  <span
+                    className={`px-2 py-0.5 rounded-md border font-mono font-bold text-xs ${
+                      followUp.evaluation.overallScore >= 7
+                        ? 'tone-success'
+                        : followUp.evaluation.overallScore >= 5
+                        ? 'tone-accent'
+                        : 'tone-danger'
+                    }`}
+                  >
+                    {followUp.evaluation.overallScore?.toFixed(1)}/10
+                  </span>
                 )}
               </div>
-            </>
+
+              <div className="bg-surface border border-border rounded-xl p-4 space-y-3">
+                <p className="text-sm font-semibold text-text-primary">
+                  {followUp.questionText}
+                </p>
+                <div>
+                  <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-1">
+                    Your Follow-Up Answer
+                  </p>
+                  <p className="text-sm text-text-muted leading-relaxed">
+                    {followUp.answerText || (
+                      <span className="italic">No follow-up answer provided</span>
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              {followUp.evaluation && <FeedbackDetails evaluation={followUp.evaluation} />}
+            </div>
           )}
         </div>
       )}
@@ -192,6 +260,7 @@ const Feedback = () => {
   const perfConfig = PERFORMANCE_CONFIG[label] || PERFORMANCE_CONFIG.Developing;
   const resolvedDuration = durationMinutes ?? session?.storedDurationMinutes;
   const evaluations = session?.evaluations || [];
+  const followUps = session?.followUps || [];
 
   const keyStrengths = evaluations.map((e) => e.strengths).filter(Boolean);
   const keyImprovements = evaluations.map((e) => e.improvements).filter(Boolean);
@@ -210,6 +279,11 @@ const Feedback = () => {
                   {session.difficulty}
                 </Badge>
               )}
+              {session?.mode === 'adaptive' && (
+                <Badge variant="accent">
+                  <TrendingUp size={11} /> Adaptive
+                </Badge>
+              )}
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-text-primary">
@@ -222,6 +296,13 @@ const Feedback = () => {
                 <strong className="font-mono text-text-primary">{answeredQuestions ?? 0}</strong>/
                 {totalQuestions ?? session?.questions?.length ?? 0} questions answered
               </span>
+              {followUps.length > 0 && (
+                <span className="inline-flex items-center gap-1.5">
+                  <CornerDownRight size={13} className="text-accent" />
+                  <strong className="font-mono text-text-primary">{followUps.length}</strong>{' '}
+                  follow-up{followUps.length !== 1 ? 's' : ''}
+                </span>
+              )}
               {resolvedDuration != null && (
                 <span className="inline-flex items-center gap-1.5">
                   <Clock size={13} className="text-accent" />
@@ -283,6 +364,46 @@ const Feedback = () => {
         </div>
       </Card>
 
+      {session?.mode === 'adaptive' && session?.difficultyHistory?.length > 0 && (
+        <Card className="p-5">
+          <div className="flex items-center gap-2 mb-3">
+            <div className="w-7 h-7 rounded-lg border tone-accent flex items-center justify-center">
+              <TrendingUp size={15} />
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-text-primary">
+                Adaptive Difficulty Progression
+              </h2>
+              <p className="text-xs text-text-muted">
+                Started at <span className="capitalize font-medium text-text-primary">{session.difficulty}</span>
+                {session.currentDifficulty && (
+                  <>
+                    {' · '}Ended at{' '}
+                    <span className="capitalize font-medium text-text-primary">
+                      {session.currentDifficulty}
+                    </span>
+                  </>
+                )}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {session.difficultyHistory.map((item, idx) => (
+              <div
+                key={idx}
+                className="px-3 py-1.5 rounded-xl bg-base border border-border text-xs text-text-muted"
+              >
+                <span className="font-mono font-semibold text-text-primary">
+                  Q{(item.questionIndex ?? idx) + 1}:
+                </span>{' '}
+                <span className="capitalize">{item.from}</span> →{' '}
+                <span className="capitalize font-semibold text-accent">{item.to}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
       {(keyStrengths.length > 0 || keyImprovements.length > 0) && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Card className="p-5">
@@ -333,6 +454,7 @@ const Feedback = () => {
               question={q}
               answer={session?.answers?.find((a) => a.questionIndex === i)}
               evaluation={session?.evaluations?.find((e) => e.questionIndex === i)}
+              followUp={followUps.find((f) => f.questionIndex === i)}
             />
           ))}
         </div>
